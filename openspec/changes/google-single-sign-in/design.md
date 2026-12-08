@@ -8,6 +8,10 @@
   - Calendar: client file `GOOGLE_OAUTH_CREDENTIALS` (`installed` accepted); token `{"normal": T}` at `GOOGLE_CALENDAR_MCP_TOKEN_PATH`; skips accounts without `access_token`; persists refreshes atomically; never opens a browser on its own in stdio mode.
   - Gmail: client file `GMAIL_OAUTH_PATH` (`installed`/`web` only); flat `T` at `GMAIL_CREDENTIALS_PATH`; runs its own login only with argv `auth`; does not persist refreshes; does not create its directory; copies `cwd/gcp-oauth.keys.json` over `GMAIL_OAUTH_PATH` if present.
   - Drive: refreshes with env `CLIENT_ID`/`CLIENT_SECRET`; flat `T` at `<GDRIVE_CREDS_DIR>/.gdrive-server-credentials.json`; throws on a missing/invalid `expiry_date`; on missing/invalid token or failed refresh it starts its own login using `<GDRIVE_CREDS_DIR>/gcp-oauth.keys.json`; overwrites the token file non-atomically on refresh.
+- Published tarballs checked with `npm pack` (not executed):
+  - `@cocal/google-calendar-mcp@2.8.1` (`build/index.js`): matches — `GOOGLE_OAUTH_CREDENTIALS` with `installed`, `{"normal": T}` at `GOOGLE_CALENDAR_MCP_TOKEN_PATH`, accounts without `access_token` skipped, temp-file + `rename` persistence.
+  - `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` (`dist/index.js`): matches — `GMAIL_OAUTH_PATH` (`installed`/`web`), flat `T` at `GMAIL_CREDENTIALS_PATH`, login only on argv `auth`, no refresh persistence, `cwd/gcp-oauth.keys.json` copied over the client file.
+  - `@isaacphi/mcp-gdrive@0.2.0` (`dist/auth.js`): matches — `CLIENT_ID`/`CLIENT_SECRET` env, flat `T` at `<GDRIVE_CREDS_DIR>/.gdrive-server-credentials.json`, invalid `expiry_date` throws (caught → own login with `<GDRIVE_CREDS_DIR>/gcp-oauth.keys.json`), non-atomic overwrite on refresh.
 - Tony facts (observed in code):
   - MCP servers live only for one task: `runner._proxied_tools` opens an `McpManager` per task run; the desktop also probes servers at start and on `tool.json` change (`config/reload.mcp_probe`). There is no long-lived Google server process to restart.
   - `tool.json` stdio entries have no `cwd`; processes inherit Tony's working directory (repo root / `TONY_HOME`).

@@ -4,7 +4,7 @@ Every implementation task follows Red → Green → Refactor: write the listed f
 
 ## 1. Confirm the installed packages match the researched source
 
-- [ ] 1.1 Download each pinned package without executing it (`npm pack <pkg>@<version> --pack-destination <scratch dir>`, then extract the tarball into its own empty directory; never run the packages, since Drive opens a browser login on start), then read the auth files named in design.md Context (`@cocal/google-calendar-mcp@2.8.1` `build/` auth + token manager, `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` `dist/index.js`, `@isaacphi/mcp-gdrive@0.2.0` `dist/auth.js`). Verify: design.md Context gains one line per package stating "matches" or listing the difference; if a difference changes a file format or env name, stop and update the `google-account` / `agent-definitions` deltas before continuing
+- [x] 1.1 Download each pinned package without executing it (`npm pack <pkg>@<version> --pack-destination <scratch dir>`, then extract the tarball into its own empty directory; never run the packages, since Drive opens a browser login on start), then read the auth files named in design.md Context (`@cocal/google-calendar-mcp@2.8.1` `build/` auth + token manager, `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` `dist/index.js`, `@isaacphi/mcp-gdrive@0.2.0` `dist/auth.js`). Verify: design.md Context gains one line per package stating "matches" or listing the difference; if a difference changes a file format or env name, stop and update the `google-account` / `agent-definitions` deltas before continuing
 
 ## 2. Scopes, client configuration and test doubles
 
