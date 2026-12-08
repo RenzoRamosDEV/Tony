@@ -101,10 +101,9 @@ def test_empty_replay_has_no_events():
     assert replay() == []
 
 
-def test_snapshot_order_is_voice_mode_auth_servers_then_confirmation():
+def test_snapshot_order_is_voice_mode_auth_then_confirmation():
     events = [
         confirmation(),
-        ev.mcp_status("viernes", "filesystem", up=True, reason=None),
         ev.auth("locked", "start", 0),
         ev.reply_mode("both"),
         ev.voice_state("loading"),
@@ -118,12 +117,10 @@ def test_latest_event_of_each_kind_wins():
     assert replay(*old, *latest) == latest
 
 
-def test_latest_mcp_status_is_kept_per_agent_and_server():
-    a_down = ev.mcp_status("viernes", "filesystem", up=False, reason="x")
-    b = ev.mcp_status("viernes", "shell", up=True, reason=None)
-    c = ev.mcp_status("jarvis", "filesystem", up=True, reason=None)
-    a_up = ev.mcp_status("viernes", "filesystem", up=True, reason=None)
-    assert replay(a_down, b, c, a_up) == [a_up, b, c]
+def test_mcp_status_is_not_replayed():
+    voice = ev.voice_state("ready")
+    server = ev.mcp_status("viernes", "filesystem", up=True, reason=None)
+    assert replay(server, voice) == [voice]
 
 
 def test_latest_confirmation_is_the_pending_one():

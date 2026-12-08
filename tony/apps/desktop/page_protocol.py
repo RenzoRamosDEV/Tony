@@ -45,20 +45,17 @@ class PageCommandGate:
 
 
 class EventReplay:
-    """Latest state-carrying events: voice state, reply mode, auth, MCP status per agent and
-    server, and the pending confirmation until its task is answered or ends."""
+    """Latest state-carrying events: voice state, reply mode, auth, and the pending
+    confirmation until its task is answered or ends."""
 
     def __init__(self) -> None:
         self._latest: dict[str, Event] = {}
-        self._servers: dict[tuple[str, str], Event] = {}
         self._confirmation: Event | None = None
 
     def observe(self, event: Event) -> None:
         kind = event["type"]
         if kind in _LATEST_ONLY:
             self._latest[kind] = event
-        elif kind == "mcp_status":
-            self._servers[(event["agent"], event["server"])] = event
         elif kind == "needs_confirmation":
             self._confirmation = event
         elif self._answers_confirmation(event):
@@ -67,7 +64,7 @@ class EventReplay:
     def snapshot(self) -> list[Event]:
         latest = [self._latest[kind] for kind in _LATEST_ONLY if kind in self._latest]
         pending = [] if self._confirmation is None else [self._confirmation]
-        return [*latest, *self._servers.values(), *pending]
+        return [*latest, *pending]
 
     def _answers_confirmation(self, event: Event) -> bool:
         if self._confirmation is None or event.get("task_id") != self._confirmation["task_id"]:

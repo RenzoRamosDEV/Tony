@@ -14,9 +14,9 @@ Conventions:
 
 ## 2. refactor(desktop): stop replaying mcp_status to the page (DH-2)
 
-- [ ] 2.1 Red: in `tests/apps/desktop/test_page_protocol.py`, replace `test_latest_mcp_status_is_kept_per_agent_and_server` with a test that an observed `mcp_status` is absent from `snapshot()`. Change the replay test in `test_page_bridge.py` so that it expects `voice_state`, `reply_mode`, `auth` and the pending confirmation only (spec `desktop-app` "Page event channel", scenarios "Late page catches up" and "MCP status not replayed"). Verify they fail
-- [ ] 2.2 Green: remove `_servers` and the `mcp_status` branch from `EventReplay`, and update its docstring. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/test_page_protocol.py tests/apps/desktop/test_page_bridge.py` passes
-- [ ] 2.3 Mutation: `uv run mutmut run "tony.apps.desktop.page_protocol*"` with a 3-minute cap. Score above 95%, or justify each survivor in the commit body
+- [x] 2.1 Red: in `tests/apps/desktop/test_page_protocol.py`, replace `test_latest_mcp_status_is_kept_per_agent_and_server` with a test that an observed `mcp_status` is absent from `snapshot()`. Change the replay test in `test_page_bridge.py` so that it expects `voice_state`, `reply_mode`, `auth` and the pending confirmation only (spec `desktop-app` "Page event channel", scenarios "Late page catches up" and "MCP status not replayed"). Verify they fail
+- [x] 2.2 Green: remove `_servers` and the `mcp_status` branch from `EventReplay`, and update its docstring. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/test_page_protocol.py tests/apps/desktop/test_page_bridge.py` passes
+- [x] 2.3 Mutation: `uv run mutmut run "tony.apps.desktop.page_protocol*"` with a 3-minute cap. Score above 95%, or justify each survivor in the commit body
 
 ## 3. refactor(core): drop the start-up MCP status probe (CO-4, TD-3)
 

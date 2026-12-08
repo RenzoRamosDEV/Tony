@@ -27,19 +27,19 @@ def test_events_before_ready_are_not_emitted(made):
 
 def test_ready_replays_the_snapshot_then_forwards_live_events_in_order(made):
     bridge, page, *_ = made
-    state = [
-        ev.voice_state("loading"),
-        ev.auth("locked", "start", 0),
-        ev.mcp_status("viernes", "filesystem", up=True, reason=None),
-    ]
-    for event in state:
+    voice = ev.voice_state("loading")
+    auth = ev.auth("locked", "start", 0)
+    mode = ev.reply_mode("text")
+    pending = ev.needs_confirmation("t1", "filesystem.delete_file", "{}", "¿Borrar?", True)
+    for event in [voice, ev.mcp_status("viernes", "filesystem", up=True, reason=None), auth]:
         bridge.publish(event)
-    bridge.publish(ev.token("jarvis", "perdido"))
+    for event in [mode, pending, ev.token("jarvis", "perdido")]:
+        bridge.publish(event)
     bridge.ready()
     live = [ev.token("jarvis", "Hola"), ev.voice_state("ready")]
     for event in live:
         bridge.publish(event)
-    assert page.received == state + live
+    assert page.received == [voice, mode, auth, pending, *live]
 
 
 def test_events_reach_the_page_as_unchanged_json_text(made):
