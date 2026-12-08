@@ -47,10 +47,12 @@ def test_voice_settings_defaults_to_system_default_devices():
     assert VoiceSettings().input_device is None
     assert VoiceSettings().output_device is None
 
+
 def test_save_config_round_trips_through_load_config(tmp_path):
     config = TonyConfig(voice=VoiceSettings(input_device="USB Mic"))
     save_config(tmp_path, config)
     assert load_config(tmp_path).voice.input_device == "USB Mic"
+
 
 def test_save_config_writes_atomically_no_temp_file_left(tmp_path):
     save_config(tmp_path, TonyConfig())
@@ -98,13 +100,17 @@ FAKE_DEVICES = [
     {"name": "HDMI Out", "max_input_channels": 0, "max_output_channels": 2},
 ]
 
+
 def test_list_devices_splits_by_channel_kind():
     devices = list_devices(query=lambda: (FAKE_DEVICES, [0, 2]))
     names = {(d.name, d.kind) for d in devices}
     assert names == {
-        ("Built-in Mic", "input"), ("USB Headset", "input"),
-        ("USB Headset", "output"), ("HDMI Out", "output"),
+        ("Built-in Mic", "input"),
+        ("USB Headset", "input"),
+        ("USB Headset", "output"),
+        ("HDMI Out", "output"),
     }
+
 
 def test_list_devices_marks_the_default_per_kind():
     devices = list_devices(query=lambda: (FAKE_DEVICES, [0, 2]))
@@ -151,33 +157,49 @@ git commit -m "feat(voice): add audio device enumeration"
 
 ```python
 class FakeStream:
-    def __init__(self, **kwargs): self.kwargs = kwargs; self.started = False; self.stopped = False
-    def start(self): self.started = True
-    def stop(self): self.stopped = True
-    def close(self): pass
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.started = False
+        self.stopped = False
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+    def close(self):
+        pass
+
 
 class FakeSoundDevice:
     def __init__(self, devices):
         self._devices = devices
         self.streams = []
+
     def query_devices(self):
         return self._devices
+
     def RawInputStream(self, **kwargs):
         stream = FakeStream(**kwargs)
         self.streams.append(stream)
         return stream
 
+
 DEVICES = [{"name": "Mic A"}, {"name": "Mic B"}]
+
 
 def test_resolve_device_finds_index_by_name(monkeypatch):
     fake = FakeSoundDevice(DEVICES)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     assert _resolve_device("Mic B", "input") == 1
 
+
 def test_resolve_device_falls_back_to_default_when_missing(monkeypatch):
     fake = FakeSoundDevice(DEVICES)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     assert _resolve_device("Mic Z", "input") is None
+
 
 def test_set_device_reopens_an_open_stream_on_the_new_device(monkeypatch):
     fake = FakeSoundDevice(DEVICES)
@@ -187,6 +209,7 @@ def test_set_device_reopens_an_open_stream_on_the_new_device(monkeypatch):
     audio.set_device("Mic B")
     assert fake.streams[0].stopped
     assert fake.streams[-1].kwargs["device"] == 1
+
 
 def test_set_device_is_a_no_op_on_stream_state_when_nothing_is_open(monkeypatch):
     fake = FakeSoundDevice(DEVICES)
@@ -234,10 +257,15 @@ git commit -m "feat(voice): select and live-switch audio devices by name"
 ```python
 def test_build_engines_passes_device_settings_through(monkeypatch):
     captured = {}
+
     class SpyInput:
-        def __init__(self, device=None): captured["input"] = device
+        def __init__(self, device=None):
+            captured["input"] = device
+
     class SpyOutput:
-        def __init__(self, device=None): captured["output"] = device
+        def __init__(self, device=None):
+            captured["output"] = device
+
     monkeypatch.setattr("tony.core.voice.engines.sounddevice_io.SoundDeviceInput", SpyInput)
     monkeypatch.setattr("tony.core.voice.engines.sounddevice_io.SoundDeviceOutput", SpyOutput)
     build_engines(VoiceSettings(input_device="Mic A", output_device="Speak B"), ("kokoro/em_alex",))
@@ -280,10 +308,13 @@ git commit -m "feat(voice): build engines with configured audio devices"
 
 ```python
 def test_listener_set_device_delegates_to_audio():
-    audio = FakeAudioInput()  # existing fake in tests/fakes/voice.py — check it has/gets a set_device spy
+    audio = (
+        FakeAudioInput()
+    )  # existing fake in tests/fakes/voice.py — check it has/gets a set_device spy
     listener = Listener(audio, FakeVad(), FakeStt(), report=lambda *_: None)
     listener.set_device("Mic B")
     assert audio.device == "Mic B"
+
 
 def test_speaker_set_device_delegates_to_output():
     output = FakeAudioOutput()
@@ -333,6 +364,7 @@ def test_set_input_device_delegates_once_loaded(service_with_loaded_engines):
     service.set_input_device("Mic B")
     assert listener.device == "Mic B"
 
+
 def test_set_output_device_is_a_no_op_before_engines_load():
     service = VoiceService(loader=lambda *a: Unavailable("loading"))
     service.set_output_device("Speak B")  # must not raise
@@ -373,6 +405,7 @@ git commit -m "feat(voice): expose live audio device switching on VoiceService"
   class ListDevices(_Command):
       type: Literal["list_devices"] = "list_devices"
 
+
   class SetAudioDevice(_Command):
       type: Literal["set_audio_device"] = "set_audio_device"
       kind: Literal["input", "output"]
@@ -386,13 +419,16 @@ git commit -m "feat(voice): expose live audio device switching on VoiceService"
 def test_parses_list_devices():
     assert parse_command({"type": "list_devices"}) == ListDevices()
 
+
 def test_parses_set_audio_device():
     cmd = parse_command({"type": "set_audio_device", "kind": "input", "device": "Mic A"})
     assert cmd == SetAudioDevice(kind="input", device="Mic A")
 
+
 def test_parses_set_audio_device_with_null_device_as_system_default():
     cmd = parse_command({"type": "set_audio_device", "kind": "output", "device": None})
     assert cmd.device is None
+
 
 def test_rejects_set_audio_device_with_bad_kind():
     with pytest.raises(InvalidCommand):
@@ -447,8 +483,10 @@ git commit -m "feat(orchestrator): add list_devices and set_audio_device command
 ```python
 def test_audio_devices_event_shape():
     event = audio_devices(
-        (DeviceInfo(name="Mic A", kind="input", is_default=True),), (),
-        selected_input="Mic A", selected_output=None,
+        (DeviceInfo(name="Mic A", kind="input", is_default=True),),
+        (),
+        selected_input="Mic A",
+        selected_output=None,
     )
     assert event["type"] == "audio_devices"
     assert event["input"] == [{"name": "Mic A", "kind": "input", "is_default": True}]
@@ -496,6 +534,7 @@ async def test_list_devices_publishes_audio_devices_event(runtime_harness):
     runtime, published = runtime_harness
     runtime._dispatch(ListDevices())
     assert published[-1]["type"] == "audio_devices"
+
 
 async def test_set_audio_device_applies_persists_and_republishes(runtime_harness, tmp_path):
     runtime, published = runtime_harness
@@ -552,12 +591,14 @@ git commit -m "feat(orchestrator): wire audio device commands into the core runt
 def test_missing_file_is_not_valid(tmp_path):
     assert not UnlockExpiry(tmp_path).is_valid()
 
+
 def test_refresh_then_is_valid_before_expiry(tmp_path):
     clock = Clock(start=1000.0)
     expiry = UnlockExpiry(tmp_path, clock=clock)
     expiry.refresh(lock_after_min=30)
     clock.now += 60
     assert expiry.is_valid()
+
 
 def test_is_valid_false_after_expiry(tmp_path):
     clock = Clock(start=1000.0)
@@ -566,12 +607,14 @@ def test_is_valid_false_after_expiry(tmp_path):
     clock.now += 30 * 60 + 1
     assert not expiry.is_valid()
 
+
 @pytest.mark.parametrize("content", ["", "not a number", "{}"])
 def test_corrupt_file_is_not_valid(tmp_path, content):
     path = tmp_path / "config" / "edith.session"
     path.parent.mkdir(parents=True)
     path.write_text(content)
     assert not UnlockExpiry(tmp_path).is_valid()
+
 
 def test_clear_removes_the_file_and_is_idempotent(tmp_path):
     expiry = UnlockExpiry(tmp_path)
@@ -580,10 +623,13 @@ def test_clear_removes_the_file_and_is_idempotent(tmp_path):
     assert not (tmp_path / "config" / "edith.session").exists()
     expiry.clear()  # no error
 
+
 def test_refresh_writes_atomically_no_temp_file_left(tmp_path):
     expiry = UnlockExpiry(tmp_path)
     expiry.refresh(lock_after_min=30)
-    assert sorted(p.name for p in (tmp_path / "config").iterdir() if "session" in p.name) == ["edith.session"]
+    assert sorted(p.name for p in (tmp_path / "config").iterdir() if "session" in p.name) == [
+        "edith.session"
+    ]
 ```
 
 (`Clock` is a tiny test double with a mutable `.now` and `__call__`, same shape as `tests/core/guard/test_session.py`'s `Clock`.)
@@ -627,30 +673,43 @@ class FakeExpiry:
         self.valid = valid
         self.refreshed_with: list[int] = []
         self.cleared = False
-    def is_valid(self): return self.valid
-    def refresh(self, lock_after_min): self.refreshed_with.append(lock_after_min)
-    def clear(self): self.cleared = True
+
+    def is_valid(self):
+        return self.valid
+
+    def refresh(self, lock_after_min):
+        self.refreshed_with.append(lock_after_min)
+
+    def clear(self):
+        self.cleared = True
+
 
 def test_restart_unlocked_when_expiry_valid_and_lock_valid():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry(valid=True)
     edith = EdithSession(Auth(pin_required=True), pins, monotonic=clock, expiry=expiry)
     assert edith.unlocked
 
+
 def test_restart_stays_locked_when_expiry_invalid():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry(valid=False)
     edith = EdithSession(Auth(pin_required=True), pins, monotonic=clock, expiry=expiry)
     assert not edith.unlocked
+
 
 def test_restart_stays_locked_when_lock_file_invalid_even_if_expiry_valid():
     clock, pins, expiry = Clock(), FakePins(valid_lock=False), FakeExpiry(valid=True)
     edith = EdithSession(Auth(pin_required=True), pins, monotonic=clock, expiry=expiry)
     assert not edith.unlocked
 
+
 def test_successful_attempt_refreshes_expiry():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry()
-    edith = EdithSession(Auth(pin_required=True, lock_after_min=30), pins, monotonic=clock, expiry=expiry)
+    edith = EdithSession(
+        Auth(pin_required=True, lock_after_min=30), pins, monotonic=clock, expiry=expiry
+    )
     edith.attempt(PIN)
     assert expiry.refreshed_with == [30]
+
 
 def test_failed_attempt_does_not_touch_expiry():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry()
@@ -658,14 +717,18 @@ def test_failed_attempt_does_not_touch_expiry():
     edith.attempt("0000")
     assert expiry.refreshed_with == [] and not expiry.cleared
 
+
 def test_idle_relock_clears_expiry():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry()
-    edith = EdithSession(Auth(pin_required=True, lock_after_min=1), pins, monotonic=clock, expiry=expiry)
+    edith = EdithSession(
+        Auth(pin_required=True, lock_after_min=1), pins, monotonic=clock, expiry=expiry
+    )
     edith.attempt(PIN)
     edith.touch()
     clock.now += 61
     edith.touch()
     assert expiry.cleared
+
 
 def test_cancel_clears_expiry():
     clock, pins, expiry = Clock(), FakePins(valid_lock=True), FakeExpiry()
