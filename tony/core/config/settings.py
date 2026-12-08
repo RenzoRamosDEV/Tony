@@ -56,7 +56,7 @@ def load_config(root: Path) -> TonyConfig:
     if not path.exists():
         return TonyConfig()
     try:
-        data = yaml.safe_load(path.read_text()) or {}
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as error:
         raise DefinitionError(CONFIG_FILE, None, f"invalid YAML: {error}") from error
     if not isinstance(data, dict):

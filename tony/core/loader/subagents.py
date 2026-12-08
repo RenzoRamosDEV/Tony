@@ -53,7 +53,7 @@ def _subagent_names(root: Path, parent: str) -> list[str]:
 def _parse_spec(root: Path, key: str, config: TonyConfig) -> AgentSpec:
     file = f"{agent_folder(key)}agent.md"
     spec = parse_agent(
-        (root / file).read_text(),
+        (root / file).read_text(encoding="utf-8"),
         folder=key.rsplit("/", 1)[-1],
         file=file,
         models=config.models,

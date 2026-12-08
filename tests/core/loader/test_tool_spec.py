@@ -19,7 +19,7 @@ def write(root, content):
     folder = root / "agents" / "viernes" / "tool"
     folder.mkdir(parents=True, exist_ok=True)
     text = content if isinstance(content, str) else json.dumps(content)
-    (folder / "tool.json").write_text(text)
+    (folder / "tool.json").write_text(text, encoding="utf-8")
 
 
 def load(root):

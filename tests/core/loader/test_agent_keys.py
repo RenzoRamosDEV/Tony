@@ -48,8 +48,8 @@ def test_invalid_keys_rejected(key):
 def make_subagent(root, tool_json="not json"):
     folder = root / "agents" / "viernes" / "subagents" / "resumidor"
     (folder / "tool").mkdir(parents=True)
-    (folder / "agent.md").write_text(SUB_MD)
-    (folder / "tool" / "tool.json").write_text(tool_json)
+    (folder / "agent.md").write_text(SUB_MD, encoding="utf-8")
+    (folder / "tool" / "tool.json").write_text(tool_json, encoding="utf-8")
 
 
 def test_load_agent_by_subagent_key(tmp_path):
@@ -92,6 +92,6 @@ def test_tool_json_keys_in_path_order(tmp_path):
         "agents/x/tool/other.json",
     ]:
         (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / file).write_text("{}")
+        (tmp_path / file).write_text("{}", encoding="utf-8")
 
     assert tool_json_keys(tmp_path) == ["jarvis", "viernes", "viernes/a", "viernes/resumidor"]

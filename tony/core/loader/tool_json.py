@@ -92,7 +92,7 @@ def load_tool_spec(root: Path, key: str, *, native_tools: Collection[str]) -> To
     path = root / file
     if not path.is_file():
         raise DefinitionError(file, None, f"missing file {file}")
-    return parse_tool_spec(path.read_text(), file=file, native_tools=native_tools)
+    return parse_tool_spec(path.read_text(encoding="utf-8"), file=file, native_tools=native_tools)
 
 
 def parse_tool_spec(text: str, *, file: str, native_tools: Collection[str]) -> ToolSpec:
