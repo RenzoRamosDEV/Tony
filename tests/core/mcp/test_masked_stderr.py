@@ -12,7 +12,7 @@ def written(tmp_path, *chunks):
         for chunk in chunks:
             errlog.write(chunk)
             errlog.flush()
-    return log.read_text()
+    return log.read_text(encoding="utf-8")
 
 
 def test_secret_lines_are_masked(tmp_path):

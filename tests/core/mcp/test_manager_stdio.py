@@ -1,6 +1,9 @@
+import os
+
 from tests.fakes.servers import fake_fs_entry
 from tests.fakes.sinks import ListEventSink
 from tests.fakes.variables import secret_variables
+from tests.platforms import windows_only
 from tony.core.config.placeholders import SecretMasker
 from tony.core.config.secrets import Variables
 from tony.core.loader.tool_json import ToolSpec
@@ -62,7 +65,7 @@ async def test_server_stderr_goes_to_per_server_log_file(tmp_path):
         pass
 
     log = tmp_path / "logs" / "mcp" / "fs.log"
-    assert "fake filesystem server serving" in log.read_text()
+    assert "fake filesystem server serving" in log.read_text(encoding="utf-8")
 
 
 async def test_tools_of_every_working_server_are_listed(tmp_path):
@@ -114,8 +117,24 @@ async def test_server_stderr_log_masks_env_file_secrets_but_not_home(tmp_path):
     async with manager:
         await manager.call("fs.list_directory", {"path": "."})
 
-    log = (tmp_path / "mcp" / "fs.log").read_text()
+    log = (tmp_path / "mcp" / "fs.log").read_text(encoding="utf-8")
     assert "TOKEN=***" in log
     assert "s3cr3t" not in log
     assert f"NOTES={tmp_path}/notas" in log
     assert processes_mentioning(marker) == []
+
+
+@windows_only
+async def test_on_windows_a_bare_command_runs_its_cmd_wrapper(tmp_path, monkeypatch):
+    # As `npx` really is `npx.cmd`: the bare name must reach the wrapper through PATHEXT.
+    entry = fake_fs_entry(str(tmp_path))
+    wrapper = tmp_path / "bin" / "fakefs.cmd"
+    wrapper.parent.mkdir()
+    wrapper.write_text(f'@"{entry["command"]}" "{entry["args"][0]}" %*\r\n', encoding="utf-8")
+    monkeypatch.setenv("PATH", f"{wrapper.parent};{os.environ['PATH']}")
+
+    servers = {"fs": {"command": "fakefs", "args": entry["args"][1:]}}
+    async with manager_for(tmp_path, servers) as manager:
+        ids = {tool.id for tool in manager.tools}
+
+    assert "fs.read_file" in ids

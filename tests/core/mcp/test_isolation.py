@@ -18,9 +18,9 @@ HOST = {
 }
 
 
-def compose(allow=(), env=None, host=HOST):
+def compose(allow=(), env=None, host=HOST, windows=False):
     server = McpServer(command="x", env=env or {}, isolation={"env_allow": list(allow)})
-    return isolated_environment(server, host)
+    return isolated_environment(server, host, windows=windows)
 
 
 def test_allowlisted_set_variable_is_copied():
@@ -57,6 +57,34 @@ def test_declared_env_overrides_host_value():
 
 def test_declared_env_overrides_base_value():
     assert compose(env={"PATH": "/opt"})["PATH"] == "/opt"
+
+
+WINDOWS_HOST = {
+    "PATH": "C:/Windows",
+    "PATHEXT": ".COM;.EXE;.CMD",
+    "SYSTEMROOT": "C:/Windows",
+    "USERPROFILE": "C:/Users/u",
+    "USERNAME": "u",
+    "GITHUB_TOKEN": "t",
+}
+
+
+def test_on_windows_the_system_variables_are_kept_and_others_are_not():
+    assert compose(host=WINDOWS_HOST, windows=True) == {
+        "PATH": "C:/Windows",
+        "PATHEXT": ".COM;.EXE;.CMD",
+        "SYSTEMROOT": "C:/Windows",
+        "USERPROFILE": "C:/Users/u",
+    }
+
+
+def test_on_linux_the_windows_system_variables_are_not_inherited():
+    assert compose(host={**HOST, **WINDOWS_HOST}, windows=False).keys() == {
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+    }
 
 
 def test_launch_parameters_run_the_launcher_without_values_in_argv():

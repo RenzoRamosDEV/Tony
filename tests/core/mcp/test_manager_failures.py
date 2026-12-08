@@ -127,3 +127,17 @@ async def test_cancel_while_connecting_closes_the_server_process(tmp_path):
 
     assert entering.cancelled()
     assert processes_mentioning(marker) == []
+
+
+def test_a_missing_command_without_a_filename_is_named():
+    windows_style = FileNotFoundError(2, "The system cannot find the file specified")
+
+    reason = _describe(windows_style, 2.5, "tony-no-such-cmd")
+
+    assert reason.endswith(": 'tony-no-such-cmd'")
+
+
+def test_a_missing_command_the_os_already_names_is_left_alone():
+    posix_style = FileNotFoundError(2, "No such file or directory", "/x/cmd")
+
+    assert _describe(posix_style, 2.5, "/x/cmd") == str(posix_style)

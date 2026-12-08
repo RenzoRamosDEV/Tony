@@ -37,7 +37,8 @@ def read_file(path: str) -> str:
 
 @server.tool(description="Write a file, replacing its content.")
 def write_file(path: str, content: str) -> str:
-    _resolve(path).write_text(content, encoding="utf-8")
+    # Verbatim, as the real filesystem server writes: no newline translation on Windows.
+    _resolve(path).write_text(content, encoding="utf-8", newline="")
     return f"written {path}"
 
 

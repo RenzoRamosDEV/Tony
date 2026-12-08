@@ -15,7 +15,7 @@ from tony.core.orchestrator.ports import ToolReply
 def notes(tmp_path):
     folder = tmp_path / "notas-call-test"
     folder.mkdir()
-    (folder / "a.md").write_text("# Nota A\nhola")
+    (folder / "a.md").write_text("# Nota A\nhola", encoding="utf-8")
     return folder
 
 
