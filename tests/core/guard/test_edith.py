@@ -50,7 +50,7 @@ async def test_env_secret_masked_in_audit_preview(tmp_path):
 
     [line] = audit_lines(tmp_path)
     assert line["args_preview"] == '{"q": "x ***"}'
-    assert "s3cr3t" not in (tmp_path / "logs" / "audit.jsonl").read_text()
+    assert "s3cr3t" not in (tmp_path / "logs" / "audit.jsonl").read_text(encoding="utf-8")
 
 
 async def test_each_call_appends_its_own_line(tmp_path):

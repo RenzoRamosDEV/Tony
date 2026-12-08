@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.platforms import posix_only
 from tony.core.guard.allow_always import insert_allow_always, revoke_allow_always
 from tony.core.guard.evaluate import evaluate
 from tony.core.guard.policy import load_policy
@@ -22,14 +23,14 @@ def policy_path(root):
 
 
 def test_revoke_removes_only_that_grant_and_keeps_the_rest_in_order(root):
-    original = yaml.safe_load(policy_path(root).read_text())
+    original = yaml.safe_load(policy_path(root).read_text(encoding="utf-8"))
     insert_allow_always(root, "edith", "fs.write")
     insert_allow_always(root, "edith", "fs.read")
-    with_grants = yaml.safe_load(policy_path(root).read_text())
+    with_grants = yaml.safe_load(policy_path(root).read_text(encoding="utf-8"))
 
     assert revoke_allow_always(root, "edith", "fs.write") is True
 
-    after = yaml.safe_load(policy_path(root).read_text())
+    after = yaml.safe_load(policy_path(root).read_text(encoding="utf-8"))
     assert after["rules"] == [
         rule for rule in with_grants["rules"] if rule.get("id") != "user-always/fs.write"
     ]
@@ -70,9 +71,9 @@ def test_shipped_rule_ids_are_not_removable(root):
 
 def test_a_rewrite_that_would_not_validate_leaves_the_file_unchanged(root):
     insert_allow_always(root, "edith", "fs.write")
-    data = yaml.safe_load(policy_path(root).read_text())
+    data = yaml.safe_load(policy_path(root).read_text(encoding="utf-8"))
     data["rules"].append({"match": "x", "verdict": "maybe", "id": "bad"})
-    policy_path(root).write_text(yaml.safe_dump(data, sort_keys=False))
+    policy_path(root).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     before = policy_path(root).read_bytes()
 
     with pytest.raises(ValueError):
@@ -81,6 +82,7 @@ def test_a_rewrite_that_would_not_validate_leaves_the_file_unchanged(root):
     assert policy_path(root).read_bytes() == before
 
 
+@posix_only  # read-only folders and permission bits are POSIX semantics
 def test_write_failure_leaves_the_file_unchanged(root):
     insert_allow_always(root, "edith", "fs.write")
     folder = policy_path(root).parent

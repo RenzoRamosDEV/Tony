@@ -12,7 +12,7 @@ FAKE_HOME = "/home/renzo"
 
 
 def load_cases():
-    return yaml.safe_load(EVALS.read_text()) if EVALS.is_file() else []
+    return yaml.safe_load(EVALS.read_text(encoding="utf-8")) if EVALS.is_file() else []
 
 
 CASES = load_cases()

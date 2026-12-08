@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from tony.core.platform import expand_user
+
 UNDO_DIR = "memory/undo"
 MAX_PREIMAGE_BYTES = 1_048_576
 WRITE_TOOL = "filesystem.write_file"
@@ -36,7 +38,7 @@ class UndoStore:
         if tool_id != WRITE_TOOL or not _CALL_ID.match(call_id):
             return
         given = str(args["path"])
-        previous = _readable_previous(Path(given).expanduser())
+        previous = _readable_previous(Path(expand_user(given)))
         if previous is None:
             return
         self._directory.mkdir(parents=True, exist_ok=True)

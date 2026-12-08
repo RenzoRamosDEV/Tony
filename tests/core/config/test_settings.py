@@ -39,7 +39,7 @@ def test_save_config_writes_atomically_no_temp_file_left(tmp_path):
 
 def write_config(root, text):
     (root / "config").mkdir(exist_ok=True)
-    (root / "config" / "tony.yaml").write_text(text)
+    (root / "config" / "tony.yaml").write_text(text, encoding="utf-8")
 
 
 def test_missing_file_uses_defaults(tmp_path):

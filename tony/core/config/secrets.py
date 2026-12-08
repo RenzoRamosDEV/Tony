@@ -1,6 +1,6 @@
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,10 +21,17 @@ class Variables:
     secret_names: frozenset[str]
 
 
-def load_variables(root: Path, environ: Mapping[str, str] = os.environ) -> Variables:
+def load_variables(
+    root: Path,
+    environ: Mapping[str, str] = os.environ,
+    *,
+    home: Callable[[], Path] = Path.home,
+) -> Variables:
     from_file = _EnvFile(_env_file=root / ENV_FILE).model_extra or {}
     env_file_values = {name: value for name, value in from_file.items() if value}
     values = {**from_file, **environ}
+    # Windows has no HOME by default, yet tool.json paths are written as ${HOME}/...
+    values.setdefault("HOME", str(home()))
     looks_secret = {name for name in values if SECRET_NAME.search(name)}
     return Variables(
         values=values,

@@ -5,6 +5,7 @@ from typing import Any
 
 from tony.core.memory.actions import ActionJournal
 from tony.core.memory.undo import WRITE_TOOL, UndoStore, UndoUnavailableError
+from tony.core.platform import expand_user
 
 DIGEST_PREFIX = "sha256="
 
@@ -40,7 +41,7 @@ def plan_undo(journal: ActionJournal, store: UndoStore, call_id: str) -> UndoPla
 
 def _current_digest(path: str) -> str | None:
     try:
-        data = Path(path).expanduser().read_bytes()
+        data = Path(expand_user(path)).read_bytes()
     except OSError:
         return None
     return DIGEST_PREFIX + hashlib.sha256(data).hexdigest()

@@ -8,12 +8,12 @@ def prefs(tmp_path, content=None):
     if content is not None:
         path = tmp_path / PREFERENCES_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
     return PreferencesFile(tmp_path, SecretMasker({"s3cr3t"}))
 
 
 def text(tmp_path):
-    return (tmp_path / PREFERENCES_FILE).read_text()
+    return (tmp_path / PREFERENCES_FILE).read_text(encoding="utf-8")
 
 
 def test_missing_file_reads_as_empty(tmp_path):

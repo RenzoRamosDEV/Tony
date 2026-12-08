@@ -8,6 +8,7 @@ import pytest
 
 from tests.core.orchestrator.viernes_home import make_viernes_home
 from tests.fakes.fake_engine import CallTool, FakeModelEngine, Final
+from tests.platforms import posix_only
 from tony.core.events.messages import TaskRequest
 from tony.core.guard.broker import ConfirmationBroker
 from tony.core.guard.confirm import ConfirmationRequest
@@ -159,6 +160,7 @@ async def test_always_on_an_ineligible_request_allows_once_without_writing(root)
     assert await asking is False
 
 
+@posix_only  # read-only folders and permission bits are POSIX semantics
 async def test_write_failure_publishes_an_error_and_still_allows(root):
     broker, published = make(root)
     folder = root / "agents" / "edith"
@@ -211,7 +213,10 @@ async def test_integration_with_edith_audits_the_user_decision(tmp_path, monkeyp
 
     assert result.errores == []
     assert not (notes / "a.md").exists()
-    [line] = [json.loads(raw) for raw in (home / "logs" / "audit.jsonl").read_text().splitlines()]
+    [line] = [
+        json.loads(raw)
+        for raw in (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert (line["verdict"], line["user_decision"]) == ("confirm", "allow")
 
 
