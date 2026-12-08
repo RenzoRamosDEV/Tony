@@ -102,3 +102,70 @@ def test_evidence_skill_teaches_the_source_shape():
 
     for term in ("fuentes", "connector", "id", "title", "retrieved_at", "excerpt", "300"):
         assert term in body
+
+
+GOOGLE_DIR = "${HOME}/.config/tony/google"
+OLD_GOOGLE_NAMES = (
+    "GDRIVE_CLIENT_ID",
+    "GDRIVE_CLIENT_SECRET",
+    ".gmail-mcp",
+    "google-calendar-credentials.json",
+    "gdrive-mcp",
+)
+
+
+def test_viernes_calendar_reads_tony_managed_files():
+    server = bundled("viernes").tools.mcp_servers["google-calendar"]
+
+    assert server.args == ["-y", "@cocal/google-calendar-mcp@2.8.1"]
+    assert server.env == {
+        "GOOGLE_OAUTH_CREDENTIALS": f"{GOOGLE_DIR}/oauth-client.json",
+        "GOOGLE_CALENDAR_MCP_TOKEN_PATH": f"{GOOGLE_DIR}/calendar/tokens.json",
+    }
+    assert server.cwd == f"{GOOGLE_DIR}/calendar"
+
+
+def test_viernes_gmail_reads_tony_managed_files_from_its_own_cwd():
+    server = bundled("viernes").tools.mcp_servers["gmail"]
+
+    assert server.args == ["-y", "@gongrzhe/server-gmail-autoauth-mcp@1.1.11"]
+    assert server.env == {
+        "GMAIL_OAUTH_PATH": f"{GOOGLE_DIR}/oauth-client.json",
+        "GMAIL_CREDENTIALS_PATH": f"{GOOGLE_DIR}/gmail/credentials.json",
+    }
+    assert server.cwd == f"{GOOGLE_DIR}/gmail"
+
+
+def test_viernes_drive_reads_tony_managed_files_with_the_single_client():
+    server = bundled("viernes").tools.mcp_servers["gdrive"]
+
+    assert server.args == ["-y", "@isaacphi/mcp-gdrive@0.2.0"]
+    assert server.env == {
+        "GDRIVE_CREDS_DIR": f"{GOOGLE_DIR}/gdrive",
+        "CLIENT_ID": "${GOOGLE_CLIENT_ID}",
+        "CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}",
+    }
+    assert server.cwd is None
+
+
+def test_every_google_package_is_pinned():
+    servers = bundled("viernes").tools.mcp_servers
+    for name in ("google-calendar", "gmail", "gdrive"):
+        package = servers[name].args[-1]
+        assert package.rsplit("@", 1)[1][:1].isdigit(), package
+
+
+def test_viernes_tool_json_has_no_old_google_paths_or_variables():
+    text = (REPO / "agents" / "viernes" / "tool" / "tool.json").read_text(encoding="utf-8")
+
+    for name in OLD_GOOGLE_NAMES:
+        assert name not in text
+
+
+def test_env_example_documents_the_single_google_client():
+    text = (REPO / "config" / ".env.example").read_text(encoding="utf-8")
+
+    assert "# GOOGLE_CLIENT_ID=" in text.splitlines()
+    assert "# GOOGLE_CLIENT_SECRET=" in text.splitlines()
+    assert "GDRIVE_CLIENT_" not in text
+    assert "tony google connect" in text

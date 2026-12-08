@@ -2,7 +2,7 @@ from pathlib import Path
 
 from tests.core.guard.shipped_policy import SHIPPED_POLICY_DATA
 from tony.core.config.settings import TonyConfig
-from tony.core.guard.allow_always import ALLOW_ALWAYS_PREFIX
+from tony.core.guard.allow_always import ALLOW_ALWAYS_PREFIX, offers_allow_always
 from tony.core.guard.evaluate import evaluate
 from tony.core.guard.policy import Policy, load_policy
 from tony.core.loader.agent import load_agent
@@ -49,6 +49,7 @@ def test_bundled_policy_equals_the_shipped_example():
         "shell.run/confirm",
         "github.search_*/allow",
         "github.*/confirm",
+        "google-calendar.manage-accounts/deny",
         "google-calendar.list-*/allow",
         "google-calendar.create-event/confirm",
         "google-calendar.*/confirm",
@@ -88,3 +89,13 @@ def test_bundled_policy_allows_ask_user_and_still_confirms_unknown_tools():
 
     assert (ruling.verdict, ruling.rule) == ("allow", "tony.ask_user/allow")
     assert evaluate(policy, "tony.other", {}).verdict == "confirm"
+
+
+def test_bundled_policy_denies_calendar_account_management_whatever_the_arguments():
+    policy = load_policy(REPO, "edith")
+
+    for args in ({"action": "add", "account_id": "work"}, {"action": "list"}, {}):
+        ruling = evaluate(policy, "google-calendar.manage-accounts", args)
+        assert (ruling.verdict, ruling.rule) == ("deny", "google-calendar.manage-accounts/deny")
+    assert not offers_allow_always(policy, "google-calendar.manage-accounts")
+    assert evaluate(policy, "google-calendar.list-events", {}).verdict == "allow"

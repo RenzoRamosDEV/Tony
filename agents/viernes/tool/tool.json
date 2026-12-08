@@ -15,8 +15,10 @@
         "@cocal/google-calendar-mcp@2.8.1"
       ],
       "env": {
-        "GOOGLE_OAUTH_CREDENTIALS": "${HOME}/.config/tony/google-calendar-credentials.json"
-      }
+        "GOOGLE_OAUTH_CREDENTIALS": "${HOME}/.config/tony/google/oauth-client.json",
+        "GOOGLE_CALENDAR_MCP_TOKEN_PATH": "${HOME}/.config/tony/google/calendar/tokens.json"
+      },
+      "cwd": "${HOME}/.config/tony/google/calendar"
     },
     "gmail": {
       "command": "npx",
@@ -25,20 +27,21 @@
         "@gongrzhe/server-gmail-autoauth-mcp@1.1.11"
       ],
       "env": {
-        "GMAIL_OAUTH_PATH": "${HOME}/.gmail-mcp/gcp-oauth.keys.json",
-        "GMAIL_CREDENTIALS_PATH": "${HOME}/.gmail-mcp/credentials.json"
-      }
+        "GMAIL_OAUTH_PATH": "${HOME}/.config/tony/google/oauth-client.json",
+        "GMAIL_CREDENTIALS_PATH": "${HOME}/.config/tony/google/gmail/credentials.json"
+      },
+      "cwd": "${HOME}/.config/tony/google/gmail"
     },
     "gdrive": {
       "command": "npx",
       "args": [
         "-y",
-        "@isaacphi/mcp-gdrive"
+        "@isaacphi/mcp-gdrive@0.2.0"
       ],
       "env": {
-        "GDRIVE_CREDS_DIR": "${HOME}/.config/tony/gdrive-mcp",
-        "CLIENT_ID": "${GDRIVE_CLIENT_ID}",
-        "CLIENT_SECRET": "${GDRIVE_CLIENT_SECRET}"
+        "GDRIVE_CREDS_DIR": "${HOME}/.config/tony/google/gdrive",
+        "CLIENT_ID": "${GOOGLE_CLIENT_ID}",
+        "CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}"
       }
     },
     "obsidian": {
