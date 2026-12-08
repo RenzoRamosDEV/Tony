@@ -237,7 +237,7 @@ describe("events the page does not show", () => {
       type: "audio_devices", ts: TS, input: [{ name: "Mic A", is_default: true }], output: [],
       selected_input: "Mic A", selected_output: null, input_fallback_warning: null, output_fallback_warning: null,
     }],
-    ["voice_level", { type: "voice_level", ts: TS, source: "input", level: 1 }],
+    ["voice_level", { type: "voice_level", ts: TS, source: "input", level: 1 } as unknown as CoreEvent],
     ["task_started", { type: "task_started", ts: TS, task_id: "t1", agent: "viernes", objetivo: "leer notas" }],
     ["token_alert", { type: "token_alert", ts: TS, task_id: "t1", total_tokens: 9000, limit: 8000 }],
     ["future_event", { type: "future_event", ts: TS } as unknown as CoreEvent],

@@ -126,11 +126,6 @@ export interface VoiceStateEvent extends Base {
   state: VoiceStateName;
   reason: string | null;
 }
-export interface VoiceLevelEvent extends Base {
-  type: "voice_level";
-  source: "input" | "output";
-  level: number;
-}
 export interface AudioDeviceOption {
   name: string;
   is_default: boolean;
@@ -161,7 +156,6 @@ export type CoreEvent =
   | TurnStartedEvent
   | TranscriptEvent
   | VoiceStateEvent
-  | VoiceLevelEvent
   | AudioDevicesEvent;
 
 export type Command =

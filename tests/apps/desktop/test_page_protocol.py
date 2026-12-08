@@ -146,12 +146,11 @@ def test_turn_result_does_not_clear_the_confirmation():
 @pytest.mark.parametrize(
     "event",
     [
-        ev.voice_level("input", 0.5),
         ev.token("jarvis", "Hola"),
         ev.error("x", "y"),
         ev.transcript("x"),
     ],
-    ids=["voice_level", "token", "error", "transcript"],
+    ids=["token", "error", "transcript"],
 )
 def test_streamed_events_are_never_stored(event):
     assert replay(event) == []

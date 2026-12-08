@@ -52,15 +52,6 @@ def test_events_reach_the_page_as_unchanged_json_text(made):
     assert [json.loads(text) for text in texts] == [event]
 
 
-def test_voice_levels_are_forwarded_live_but_not_replayed(made):
-    bridge, page, *_ = made
-    bridge.publish(ev.voice_level("input", 0.4))
-    bridge.ready()
-    level = ev.voice_level("output", 0.6)
-    bridge.publish(level)
-    assert page.received == [level]
-
-
 def test_a_second_ready_replays_again(made):
     bridge, page, *_ = made
     state = ev.reply_mode("voice")

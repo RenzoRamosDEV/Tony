@@ -1,3 +1,4 @@
+import asyncio
 import threading
 
 import pytest
@@ -10,7 +11,14 @@ from tests.core.voice.service_harness import (
     Harness,
     voice_threads,
 )
-from tests.fakes.voice import RecordingAudioOutput, ScriptedAudioInput, ScriptedStt, frames
+from tests.fakes.voice import (
+    RealtimeAudioOutput,
+    RecordingAudioOutput,
+    ScriptedAudioInput,
+    ScriptedStt,
+    ToneTts,
+    frames,
+)
 from tony.core.config.settings import VoiceSettings
 from tony.core.events import core_events as ev
 from tony.core.events.messages import TaskResult
@@ -384,3 +392,22 @@ async def test_device_selection_before_the_engines_load_reports_no_problem(harne
 
     assert h.service.set_input_device("Mic B") is True
     assert h.service.set_output_device("Speak B") is True
+
+
+async def test_listening_and_speaking_publish_no_voice_level(harness):
+    loader = FakeLoader()
+    loader.audio = ScriptedAudioInput(frames("." * 31))
+    loader.tts = ToneTts(seconds=0.3, amplitude=0.05)
+    loader.output = RealtimeAudioOutput()
+    h = harness(loader)
+    h.start()
+    await h.ready()
+    h.service.listen()
+    await asyncio.sleep(0.5)
+    h.service.stop_listening()
+    await h.until(lambda: h.states()[-1] == ("ready", None))
+    h.speaking_turn()
+    h.observe(ev.token("jarvis", "Hola."), ev.turn_result("jarvis", "Hola.", "auto"))
+    await h.until(loader.output.finished.is_set)
+    await asyncio.sleep(0.1)
+    assert h.of_type("voice_level") == []

@@ -71,7 +71,7 @@ async function mount() {
 }
 
 const speakToggle = () => screen.getByRole("switch", { name: "Tony me habla" }) as HTMLInputElement;
-const level = (value: number): CoreEvent => ({ type: "voice_level", ts: TS, source: "input", level: value });
+const level = (value: number) => ({ type: "voice_level", ts: TS, source: "input", level: value }) as unknown as CoreEvent;
 const confirmation: CoreEvent = {
   type: "needs_confirmation", ts: TS, task_id: "t1", tool: "filesystem.delete_file",
   args_preview: "{}", question: "¿Borrar?", allow_always: true,

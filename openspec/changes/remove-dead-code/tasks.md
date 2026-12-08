@@ -26,17 +26,17 @@ Conventions:
 
 ## 4. refactor(voice): remove the voice_level stream (CO-1, FE-3 partial, TD-2)
 
-- [ ] 4.1 Red: add a test to `tests/core/voice/test_service.py` showing that a listening session that captures audio and the playback of one sentence (fake engines) publish no `voice_level` event (spec `core-events`, "Voice level event" removed). Verify it fails
-- [ ] 4.2 Green, production code:
+- [x] 4.1 Red: add a test to `tests/core/voice/test_service.py` showing that a listening session that captures audio and the playback of one sentence (fake engines) publish no `voice_level` event (spec `core-events`, "Voice level event" removed). Verify it fails
+- [x] 4.2 Green, production code:
   - Delete `tony/core/voice/levels.py`.
   - In `service.py`, remove `_LevelTicker`, the meter construction and the ticker start/stop and publish.
   - Remove the `meter` parameters and calls from `listener.py` and `speaker.py`, and inline `Speaker._play_metered` into `_play`. Remove `Speaker`'s `clock` parameter if it has no other use left, and update its callers.
   - Remove `core_events.voice_level` and `VoiceLevelSource`.
-- [ ] 4.3 Green, tests and page types:
+- [x] 4.3 Green, tests and page types:
   - Delete `tests/core/voice/test_levels.py` and `tests/core/voice/test_service_levels.py`.
   - Remove the `voice_level` cases from `test_core_events.py`, `tests/apps/desktop/test_page_bridge.py` (`test_voice_levels_are_forwarded_live_but_not_replayed`) and `test_page_protocol.py`, and the meter fake from `tests/fakes/voice.py`. Update `test_listener.py` and `test_speaker.py` construction.
   - Remove `VoiceLevelEvent` from `types.ts` and `CoreEvent`. In `App.test.tsx` and `reducer.test.ts`, keep the `voice_level` inputs of the "ignored events" tests as unknown events (cast through `unknown`), so the requirement "Page ignores events it does not show" is still exercised.
-- [ ] 4.4 Verify:
+- [x] 4.4 Verify:
   - `uv run pytest -q -p no:cacheprovider tests/core/voice tests/core/events tests/apps/desktop` passes.
   - `npm --prefix tony/apps/desktop/web test` and `run lint` pass.
   - `git grep -n "voice_level\|LevelMeter" -- tony tests` only shows the page's ignored-event test inputs.

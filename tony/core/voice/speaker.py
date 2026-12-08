@@ -1,8 +1,6 @@
 import threading
-import time
 from collections.abc import Callable
 
-from tony.core.voice.levels import LevelMeter, envelope
 from tony.core.voice.ports import AudioOutput, Clip, Tts
 from tony.core.voice.stages import Report, StageThread
 from tony.core.voice.timing import NullTimings, StageTimings
@@ -18,14 +16,10 @@ class Speaker:
         output: AudioOutput,
         report: Report,
         *,
-        meter: LevelMeter | None = None,
-        clock: Callable[[], float] = time.monotonic,
         timings: StageTimings | NullTimings | None = None,
     ) -> None:
         self._tts = tts
         self._output = output
-        self._meter = meter or LevelMeter()
-        self._clock = clock
         self._timings = timings or NullTimings()
         self._lock = threading.Lock()
         self._generation = 0
@@ -50,7 +44,6 @@ class Speaker:
         with self._lock:
             self._generation += 1
             dropped = self._synthesis.clear() + self._playback.clear()
-        self._meter.stop_output()
         self._output.stop()
         self._finished(dropped)
 
@@ -92,16 +85,9 @@ class Speaker:
         try:
             if generation == self._generation:
                 self._timings.mark(turn, "playback_start")
-                self._play_metered(clip)
+                self._output.play(clip)
         finally:
             self._finished(1)
-
-    def _play_metered(self, clip: Clip) -> None:
-        self._meter.start_output(envelope(clip), self._clock())
-        try:
-            self._output.play(clip)
-        finally:
-            self._meter.stop_output()
 
     def _finished(self, count: int) -> None:
         with self._lock:
