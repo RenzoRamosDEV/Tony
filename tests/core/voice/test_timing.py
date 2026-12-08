@@ -4,6 +4,7 @@ import time
 
 import pytest
 
+from tests.platforms import WINDOWS
 from tony.core.voice.timing import (
     MARKS,
     LoopLagSampler,
@@ -253,7 +254,8 @@ async def test_blocked_loop_shows_lag():
     time.sleep(0.2)
     await asyncio.sleep(0.05)
     await sampler.stop()
-    assert sampler.max_ms >= 190
+    # Windows timers and its monotonic clock tick every ~15.6 ms: allow two ticks of error.
+    assert sampler.max_ms >= (200 - 2 * 15.6 if WINDOWS else 190)
     assert sampler.p95_ms >= 0
 
 

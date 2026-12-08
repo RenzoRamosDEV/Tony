@@ -1,4 +1,6 @@
-from tony.core.voice.engines.devices import list_devices
+from types import SimpleNamespace
+
+from tony.core.voice.engines.devices import DeviceInfo, devices_from_library, list_devices
 
 SINK = {
     "type": "PipeWire:Interface:Node",
@@ -58,3 +60,55 @@ def test_list_devices_returns_empty_when_the_query_fails():
         raise OSError("pw-dump not found")
 
     assert list_devices(query=failing_query) == ()
+
+
+def library(devices, hostapi=0, device=(1, 2)):
+    return SimpleNamespace(
+        query_devices=lambda: devices,
+        default=SimpleNamespace(hostapi=hostapi, device=device),
+    )
+
+
+def device(name, hostapi=0, inputs=0, outputs=0):
+    return {
+        "name": name,
+        "hostapi": hostapi,
+        "max_input_channels": inputs,
+        "max_output_channels": outputs,
+    }
+
+
+WASAPI = [
+    device("Mapper", hostapi=1, inputs=2, outputs=2),
+    device("Micrófono (USB)", inputs=1),
+    device("Altavoces (Realtek)", outputs=2),
+    device("Headset", inputs=1, outputs=2),
+]
+
+
+def test_without_pipewire_the_library_devices_of_the_default_host_api_are_listed():
+    assert devices_from_library(library(WASAPI)) == (
+        DeviceInfo("Micrófono (USB)", "input", True),
+        DeviceInfo("Altavoces (Realtek)", "output", True),
+        DeviceInfo("Headset", "input", False),
+        DeviceInfo("Headset", "output", False),
+    )
+
+
+def test_a_failing_library_lists_nothing():
+    def broken():
+        raise OSError("PortAudio not initialized")
+
+    failing = SimpleNamespace(query_devices=broken, default=SimpleNamespace(hostapi=0))
+    assert devices_from_library(failing) == ()
+
+
+def test_without_pw_dump_the_fallback_is_used():
+    expected = (DeviceInfo("Headset", "input", True),)
+    assert list_devices(has_pw_dump=lambda: False, fallback=lambda: expected) == expected
+
+
+def test_with_pw_dump_pipewire_is_queried(monkeypatch):
+    monkeypatch.setattr("tony.core.voice.engines.devices._default_query", lambda: NODES)
+    devices = list_devices(has_pw_dump=lambda: True, fallback=lambda: ())
+    assert {d.name for d in devices} == {"Built-in Speaker", "Built-in Mic", "USB Headset"}
