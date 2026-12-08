@@ -94,3 +94,36 @@ def test_tooltip_and_colour_per_state(state, tooltip, colour):
 def test_idle_uses_the_neutral_colour():
     assert NEUTRAL == "#6B7280"
     assert TRAY_LOOKS["idle"][1] == NEUTRAL
+
+
+def test_every_subscriber_is_called_once_per_state_change():
+    presenter = TrayPresenter()
+    calls = {"a": 0, "b": 0}
+    presenter.subscribe(lambda: calls.__setitem__("a", calls["a"] + 1))
+    presenter.subscribe(lambda: calls.__setitem__("b", calls["b"] + 1))
+    presenter.apply(ev.turn_started("jarvis", "text", "auto", speaks=False, writes=True))
+    presenter.apply(ev.turn_started("jarvis", "text", "auto", speaks=False, writes=True))
+    assert calls == {"a": 1, "b": 1}
+    presenter.apply(ev.turn_result("jarvis", "Hola", "auto"))
+    assert calls == {"a": 2, "b": 2}
+
+
+def test_a_task_alone_means_working():
+    presenter = TrayPresenter()
+    presenter.apply(ev.task_started("t1", "viernes", "o"))
+    assert presenter.state == "working"
+
+
+def test_a_tool_call_without_a_pending_confirmation_keeps_idle():
+    presenter = TrayPresenter()
+    presenter.apply(tool_call("t1"))
+    assert presenter.state == "idle"
+
+
+def test_a_late_tool_call_for_an_answered_confirmation_keeps_idle():
+    presenter = TrayPresenter()
+    presenter.apply(ev.needs_confirmation("t1", "fs.delete", "{}", "¿Borrar?", True))
+    presenter.apply(tool_call("t1"))
+    presenter.apply(ev.turn_result("jarvis", "Hecho", "auto"))
+    presenter.apply(tool_call("t1"))
+    assert presenter.state == "idle"

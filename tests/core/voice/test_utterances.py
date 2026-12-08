@@ -69,11 +69,3 @@ def test_reset_drops_the_open_utterance():
     feed(assembler, "SSS")
     assembler.reset()
     assert feed(assembler, "." * 22) == []
-    assert not assembler.in_speech
-
-
-def test_in_speech_reports_an_open_utterance():
-    assembler = UtteranceAssembler()
-    assert not assembler.in_speech
-    feed(assembler, "S")
-    assert assembler.in_speech

@@ -615,8 +615,8 @@ Diferencias con Linux:
 - `${HOME}` en `tool.json` vale la carpeta de tu perfil (`C:\Users\<usuario>`) si `HOME` no está
   definida ni en el entorno ni en `config/.env`.
 - El atajo global (`desktop.hotkey`) se registra siempre: no depende de X11.
-- Los dispositivos de audio se listan desde la API de audio por defecto del sistema (sin
-  PipeWire).
+- Los nombres de `voice.input_device` / `voice.output_device` se buscan entre los dispositivos
+  que da la API de audio por defecto del sistema.
 - Los ficheros que en Linux se guardan solo para su dueño (permisos `0600`/`0700`: copias para
   deshacer, política, cerrojo del PIN) no reciben esos permisos en Windows; quedan protegidos por
   los permisos de la carpeta de tu perfil, así que mantén `TONY_HOME` dentro de ella.
@@ -1081,12 +1081,11 @@ tres agentes; la ventana responde mientras tanto. El estado se publica como even
 distinto de `faster-whisper/<modelo>`, `voice.vad` distinto de `silero` o un fallo al cargar). Sin
 voz todo sigue funcionando por texto y el tooltip del micrófono dice por qué.
 
-Los dispositivos de entrada/salida que se listan son los reales del sistema (vía PipeWire), los
-mismos que ves en los ajustes de sonido del sistema — no las duplicidades internas de ALSA ni los flujos de
-otras apps. La detección se hace fuera del bucle del núcleo (`pw-dump`, 5 s de límite) y varias
-peticiones simultáneas comparten una sola. Si eliges un dispositivo, se valida su tipo, el nombre
-se compara exacto y, si no, sin distinguir mayúsculas ni espacios; si acaba usándose el
-predeterminado en lugar del pedido, se avisa en `input_fallback_warning` / `output_fallback_warning`.
+Los dispositivos de entrada y salida salen de `voice.input_device` y `voice.output_device` en
+`config/tony.yaml` y se leen al arrancar la voz (para cambiarlos, edita el fichero y reinicia la
+app). Solo encajan dispositivos del tipo pedido (de entrada para el micrófono, de salida para los
+altavoces); el nombre se compara exacto y, si no, sin distinguir mayúsculas ni espacios alrededor.
+Si no se encuentra, o vale `null`, se usa el predeterminado del sistema.
 
 Micrófono: con la voz `ready`, un clic escucha **una** frase: se cierra tras 700 ms de silencio (o
 a los 30 s), se transcribe y se envía a Jarvis como un mensaje escrito, con origen `voice` (en el

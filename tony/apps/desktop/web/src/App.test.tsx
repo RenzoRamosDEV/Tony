@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
-import type { AuditRow, Command, CoreEvent, ResizeEdge, TonyBridge, WindowBridge } from "./bridge/types";
+import type { Command, CoreEvent, ResizeEdge, TonyBridge, WindowBridge } from "./bridge/types";
 
 const chatRenders = vi.hoisted(() => ({ count: 0 }));
 
@@ -52,9 +52,6 @@ class FakeBridge implements TonyBridge {
   send(command: Command) {
     this.sent.push(command);
   }
-  auditToday(): Promise<AuditRow[]> {
-    return Promise.resolve([]);
-  }
   emit(...events: CoreEvent[]) {
     act(() => {
       for (const event of events) {
@@ -74,7 +71,7 @@ async function mount() {
 }
 
 const speakToggle = () => screen.getByRole("switch", { name: "Tony me habla" }) as HTMLInputElement;
-const level = (value: number): CoreEvent => ({ type: "voice_level", ts: TS, source: "input", level: value });
+const level = (value: number) => ({ type: "voice_level", ts: TS, source: "input", level: value }) as unknown as CoreEvent;
 const confirmation: CoreEvent = {
   type: "needs_confirmation", ts: TS, task_id: "t1", tool: "filesystem.delete_file",
   args_preview: "{}", question: "¿Borrar?", allow_always: true,
@@ -85,7 +82,7 @@ const unshownEvents: CoreEvent[] = [
   {
     type: "audio_devices", ts: TS, input: [{ name: "Mic A", is_default: true }], output: [],
     selected_input: "Mic A", selected_output: null, input_fallback_warning: null, output_fallback_warning: null,
-  },
+  } as unknown as CoreEvent,
   level(0.4),
   { type: "task_started", ts: TS, task_id: "t1", agent: "viernes", objetivo: "leer notas" },
   { type: "token_alert", ts: TS, task_id: "t1", total_tokens: 9000, limit: 8000 },
@@ -219,7 +216,7 @@ describe("App", () => {
 
   it("a locked session offers «Introducir PIN», which reopens the PIN prompt", async () => {
     const bridge = await mount();
-    bridge.emit({ type: "auth", ts: TS, state: "locked", reason: "locked_by_user", retry_in_s: 0 } as CoreEvent);
+    bridge.emit({ type: "auth", ts: TS, state: "locked", reason: "cancelled", retry_in_s: 0 } as CoreEvent);
 
     fireEvent.click(screen.getByRole("button", { name: "Introducir PIN" }));
 

@@ -6,9 +6,8 @@ from dataclasses import replace
 from typing import TextIO
 
 from tony.core.automation.host import start_scheduler
-from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import ChangeStream, live_config
-from tony.core.config.secrets import load_variables
+from tony.core.config.secrets import load_variables, masker_for
 from tony.core.config.settings import TonyConfig
 from tony.core.config.watcher import watch_config
 from tony.core.events.core_events import Event, no_op
@@ -138,7 +137,7 @@ async def run_chat(
         session, TerminalPinPrompt(getpass), timeout_s=policy.limits.confirm_timeout_s
     )
     variables = load_variables(deps.root, deps.environ)
-    masker = SecretMasker(variables.env_file_values.values())
+    masker = masker_for(variables)
     history = HistoryStore(deps.root, masker)
     journal = deps.journal or open_for_host(deps.root, masker)
     deps = replace(deps, journal=journal, snapshots=deps.snapshots or UndoStore(deps.root))

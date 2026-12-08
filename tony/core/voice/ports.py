@@ -24,18 +24,12 @@ class AudioInput(Protocol):
 
     def close(self) -> None: ...
 
-    def set_device(self, device: str | None) -> bool:
-        """Select the device; False when it was not found and the default is used instead."""
-
 
 class AudioOutput(Protocol):
     def play(self, clip: Clip) -> None:
         """Play the clip, returning once it has finished or `stop()` interrupted it."""
 
     def stop(self) -> None: ...
-
-    def set_device(self, device: str | None) -> bool:
-        """Select the device; False when it was not found and the default is used instead."""
 
 
 class Vad(Protocol):

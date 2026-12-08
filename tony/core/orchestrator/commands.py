@@ -43,10 +43,6 @@ class Unlock(_Command):
     pin: str | None = Field(repr=False)
 
 
-class Lock(_Command):
-    type: Literal["lock"] = "lock"
-
-
 class Listen(_Command):
     type: Literal["listen"] = "listen"
 
@@ -57,16 +53,6 @@ class StopListening(_Command):
 
 class Stop(_Command):
     type: Literal["stop"] = "stop"
-
-
-class ListDevices(_Command):
-    type: Literal["list_devices"] = "list_devices"
-
-
-class SetAudioDevice(_Command):
-    type: Literal["set_audio_device"] = "set_audio_device"
-    kind: Literal["input", "output"]
-    device: str | None
 
 
 class ListConversations(_Command):
@@ -90,12 +76,9 @@ Command = Annotated[
     | Cancel
     | SetMode
     | Unlock
-    | Lock
     | Listen
     | StopListening
     | Stop
-    | ListDevices
-    | SetAudioDevice
     | ListConversations
     | ResumeConversation
     | DeleteConversation,

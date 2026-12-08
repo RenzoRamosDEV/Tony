@@ -1,6 +1,6 @@
+from collections.abc import Callable
 from typing import Literal
 
-from tony.apps.desktop.presenters.observable import Observable
 from tony.core.events.core_events import Event
 
 NEUTRAL = "#6B7280"
@@ -12,11 +12,12 @@ TRAY_LOOKS: dict[TrayState, tuple[str, str]] = {
 }
 
 
-class TrayPresenter(Observable):
-    """Tray state: idle, working on a turn or task, or awaiting a confirmation."""
+class TrayPresenter:
+    """Tray state: idle, working on a turn or task, or awaiting a confirmation. Subscribers
+    are called on every state change."""
 
     def __init__(self) -> None:
-        super().__init__()
+        self._listeners: list[Callable[[], None]] = []
         self.state: TrayState = "idle"
         self._awaiting: str | None = None
 
@@ -27,6 +28,9 @@ class TrayPresenter(Observable):
     @property
     def colour(self) -> str:
         return TRAY_LOOKS[self.state][1]
+
+    def subscribe(self, listener: Callable[[], None]) -> None:
+        self._listeners.append(listener)
 
     def apply(self, event: Event) -> None:
         kind = event["type"]
@@ -49,4 +53,5 @@ class TrayPresenter(Observable):
     def _set(self, state: TrayState) -> None:
         if state != self.state:
             self.state = state
-            self._changed()
+            for listener in self._listeners:
+                listener()

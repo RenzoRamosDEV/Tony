@@ -14,7 +14,6 @@ VALID = [
     {"type": "set_mode", "mode": "both"},
     {"type": "unlock", "pin": "1234"},
     {"type": "unlock", "pin": None},
-    {"type": "lock"},
     {"type": "listen"},
     {"type": "stop_listening"},
 ]
@@ -47,6 +46,20 @@ def test_malformed_json_is_a_page_error(text):
 @pytest.mark.parametrize("text", ["[]", '["listen"]', '"listen"', "1", "null"])
 def test_json_that_is_not_an_object_is_a_page_error(text):
     assert rejected(text)["source"] == "page"
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ('{"type": "lock"}', "lock"),
+        ('{"type": "list_devices"}', "list_devices"),
+        ('{"type": "set_audio_device", "kind": "input", "device": "Mic A"}', "set_audio_device"),
+    ],
+)
+def test_removed_commands_are_rejected_by_name(text, named):
+    event = rejected(text)
+    assert event["source"] == named
+    assert named in event["message"]
 
 
 def test_unknown_command_names_its_type():
@@ -101,10 +114,9 @@ def test_empty_replay_has_no_events():
     assert replay() == []
 
 
-def test_snapshot_order_is_voice_mode_auth_servers_then_confirmation():
+def test_snapshot_order_is_voice_mode_auth_then_confirmation():
     events = [
         confirmation(),
-        ev.mcp_status("viernes", "filesystem", up=True, reason=None),
         ev.auth("locked", "start", 0),
         ev.reply_mode("both"),
         ev.voice_state("loading"),
@@ -118,12 +130,10 @@ def test_latest_event_of_each_kind_wins():
     assert replay(*old, *latest) == latest
 
 
-def test_latest_mcp_status_is_kept_per_agent_and_server():
-    a_down = ev.mcp_status("viernes", "filesystem", up=False, reason="x")
-    b = ev.mcp_status("viernes", "shell", up=True, reason=None)
-    c = ev.mcp_status("jarvis", "filesystem", up=True, reason=None)
-    a_up = ev.mcp_status("viernes", "filesystem", up=True, reason=None)
-    assert replay(a_down, b, c, a_up) == [a_up, b, c]
+def test_mcp_status_is_not_replayed():
+    voice = ev.voice_state("ready")
+    server = ev.mcp_status("viernes", "filesystem", up=True, reason=None)
+    assert replay(server, voice) == [voice]
 
 
 def test_latest_confirmation_is_the_pending_one():
@@ -149,12 +159,11 @@ def test_turn_result_does_not_clear_the_confirmation():
 @pytest.mark.parametrize(
     "event",
     [
-        ev.voice_level("input", 0.5),
         ev.token("jarvis", "Hola"),
         ev.error("x", "y"),
         ev.transcript("x"),
     ],
-    ids=["voice_level", "token", "error", "transcript"],
+    ids=["token", "error", "transcript"],
 )
 def test_streamed_events_are_never_stored(event):
     assert replay(event) == []

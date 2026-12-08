@@ -167,7 +167,7 @@ describe("PIN view", () => {
     expect(apply(auth("locked", reason)).pin.mode).toBe("prompt");
   });
 
-  it.each(["unlocked", "not_required", "cancelled", "locked_by_user"])("hides for %s", (reason) => {
+  it.each(["unlocked", "not_required", "cancelled"])("hides for %s", (reason) => {
     expect(apply(auth("locked", "start"), auth("locked", reason)).pin.mode).toBe("hidden");
   });
 
@@ -184,7 +184,7 @@ describe("PIN view", () => {
 
   it("can unlock only while locked", () => {
     expect(apply(auth("locked", "cancelled")).pin.canUnlock).toBe(true);
-    expect(apply(auth("unlocked", "unlocked"), auth("locked", "locked_by_user")).pin.canUnlock).toBe(true);
+    expect(apply(auth("unlocked", "unlocked"), auth("locked", "cancelled")).pin.canUnlock).toBe(true);
     expect(apply(auth("unlocked", "unlocked")).pin.canUnlock).toBe(false);
   });
 
@@ -196,11 +196,6 @@ describe("PIN view", () => {
 
   it("an unlock request does nothing while unlocked", () => {
     expect(apply(auth("unlocked", "unlocked"), { kind: "unlock_requested" }).pin.mode).toBe("hidden");
-  });
-
-  it("keeps the latest auth reason, none before the first auth event", () => {
-    expect(initialState().pin.reason).toBeNull();
-    expect(apply(auth("locked", "start"), auth("locked", "locked_by_user")).pin.reason).toBe("locked_by_user");
   });
 
   it("cancelling hides the prompt", () => {
@@ -236,8 +231,8 @@ describe("events the page does not show", () => {
     ["audio_devices", {
       type: "audio_devices", ts: TS, input: [{ name: "Mic A", is_default: true }], output: [],
       selected_input: "Mic A", selected_output: null, input_fallback_warning: null, output_fallback_warning: null,
-    }],
-    ["voice_level", { type: "voice_level", ts: TS, source: "input", level: 1 }],
+    } as unknown as CoreEvent],
+    ["voice_level", { type: "voice_level", ts: TS, source: "input", level: 1 } as unknown as CoreEvent],
     ["task_started", { type: "task_started", ts: TS, task_id: "t1", agent: "viernes", objetivo: "leer notas" }],
     ["token_alert", { type: "token_alert", ts: TS, task_id: "t1", total_tokens: 9000, limit: 8000 }],
     ["future_event", { type: "future_event", ts: TS } as unknown as CoreEvent],

@@ -15,7 +15,7 @@ finish-args:
   - --share=network
   - --filesystem=home
   - --talk-name=org.freedesktop.Notifications
-  # Hardware WebGL for the orb; without it the page shows the static orb.
+  # GPU access for QtWebEngine compositing; without it the page falls back to software rendering.
   - --device=dri
   # Chromium's own namespace sandbox cannot start inside bubblewrap with the pip wheel;
   # the page only runs bundled local content and bubblewrap stays the outer sandbox.

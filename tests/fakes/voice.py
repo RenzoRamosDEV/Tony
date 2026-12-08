@@ -6,7 +6,6 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 
-from tony.core.voice.levels import LevelMeter
 from tony.core.voice.ports import FLOAT32_BYTES, OUTPUT_RATE, WINDOW_SAMPLES, Clip
 
 SPEECH_LEVEL = 0.9
@@ -37,8 +36,6 @@ class ScriptedAudioInput:
         self._sessions = None if sessions is None else [list(s) for s in sessions]
         self.opened = 0
         self.closed = 0
-        self.device: str | None = None
-        self.unavailable_devices: set[str] = set()
 
     def open(self, on_frame: Callable[[bytes], None]) -> None:
         self.opened += 1
@@ -51,10 +48,6 @@ class ScriptedAudioInput:
 
     def close(self) -> None:
         self.closed += 1
-
-    def set_device(self, device: str | None) -> bool:
-        self.device = device
-        return device not in self.unavailable_devices
 
 
 class ThresholdVad:
@@ -110,12 +103,6 @@ class RecordingAudioOutput:
         self.played: list[str] = []
         self.rates: list[int] = []
         self.stops = 0
-        self.device: str | None = None
-        self.unavailable_devices: set[str] = set()
-
-    def set_device(self, device: str | None) -> bool:
-        self.device = device
-        return device not in self.unavailable_devices
 
     def play(self, clip: Clip) -> None:
         text = clip.pcm.decode("utf-8")
@@ -134,30 +121,6 @@ class RecordingAudioOutput:
     def stop(self) -> None:
         self.stops += 1
         self._released.set()
-
-
-class RecordingMeter(LevelMeter):
-    """A real meter that also logs each hook call into `log` (shared with other doubles)."""
-
-    def __init__(self, log: list | None = None) -> None:
-        super().__init__()
-        self.log = [] if log is None else log
-
-    def set_input(self, value: float) -> None:
-        self.log.append(("input", value))
-        super().set_input(value)
-
-    def clear_input(self) -> None:
-        self.log.append(("clear_input",))
-        super().clear_input()
-
-    def start_output(self, values: list[float], now: float) -> None:
-        self.log.append(("start_output", len(values)))
-        super().start_output(values, now)
-
-    def stop_output(self) -> None:
-        self.log.append(("stop_output",))
-        super().stop_output()
 
 
 class ToneTts:
@@ -179,8 +142,6 @@ class RealtimeAudioOutput:
         self.started = threading.Event()
         self.finished = threading.Event()
         self.finished_at: float | None = None
-        self.device: str | None = None
-        self.unavailable_devices: set[str] = set()
 
     def play(self, clip: Clip) -> None:
         self._stop.clear()
@@ -191,7 +152,3 @@ class RealtimeAudioOutput:
 
     def stop(self) -> None:
         self._stop.set()
-
-    def set_device(self, device: str | None) -> bool:
-        self.device = device
-        return device not in self.unavailable_devices

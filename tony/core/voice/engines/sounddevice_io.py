@@ -1,21 +1,13 @@
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any, Literal
 
 from tony.core.voice.ports import INPUT_RATE, WINDOW_SAMPLES, Clip
 
 
-@dataclass(frozen=True)
-class DeviceChoice:
-    """`index` None is the system default; `matched` is False when a named device is missing."""
-
-    index: int | None
-    matched: bool
-
-
-def resolve_device(name: str | None, kind: Literal["input", "output"]) -> DeviceChoice:
+def resolve_device(name: str | None, kind: Literal["input", "output"]) -> int | None:
+    """The index of the named device of that kind, or None for the system default."""
     if name is None:
-        return DeviceChoice(index=None, matched=True)
+        return None
     import sounddevice
 
     channels = f"max_{kind}_channels"
@@ -27,12 +19,8 @@ def resolve_device(name: str | None, kind: Literal["input", "output"]) -> Device
     for normalize in (str, _normalized):
         for index, found in candidates:
             if normalize(found) == normalize(name):
-                return DeviceChoice(index=index, matched=True)
-    return DeviceChoice(index=None, matched=False)
-
-
-def _resolve_device(name: str | None, kind: Literal["input", "output"]) -> int | None:
-    return resolve_device(name, kind).index
+                return index
+    return None
 
 
 def _normalized(name: str) -> str:
@@ -45,12 +33,9 @@ class SoundDeviceInput:
     def __init__(self, device: str | None = None) -> None:
         self._device = device
         self._stream: Any = None
-        self._on_frame: Callable[[bytes], None] | None = None
 
     def open(self, on_frame: Callable[[bytes], None]) -> None:
         import sounddevice
-
-        self._on_frame = on_frame
 
         def callback(data: Any, frames: int, time: Any, status: Any) -> None:
             on_frame(bytes(data))
@@ -60,7 +45,7 @@ class SoundDeviceInput:
             channels=1,
             dtype="float32",
             blocksize=WINDOW_SAMPLES,
-            device=_resolve_device(self._device, "input"),
+            device=resolve_device(self._device, "input"),
             callback=callback,
         )
         stream.start()
@@ -71,14 +56,6 @@ class SoundDeviceInput:
         if stream is not None:
             stream.stop()
             stream.close()
-
-    def set_device(self, device: str | None) -> bool:
-        self._device = device
-        if self._stream is not None and self._on_frame is not None:
-            on_frame = self._on_frame
-            self.close()
-            self.open(on_frame)
-        return resolve_device(device, "input").matched
 
 
 class SoundDeviceOutput:
@@ -94,7 +71,7 @@ class SoundDeviceOutput:
         sounddevice.play(
             numpy.frombuffer(clip.pcm, dtype=numpy.float32),
             clip.rate,
-            device=_resolve_device(self._device, "output"),
+            device=resolve_device(self._device, "output"),
         )
         sounddevice.wait()
 
@@ -102,7 +79,3 @@ class SoundDeviceOutput:
         import sounddevice
 
         sounddevice.stop()
-
-    def set_device(self, device: str | None) -> bool:
-        self._device = device
-        return resolve_device(device, "output").matched

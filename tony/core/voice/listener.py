@@ -3,7 +3,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from tony.core.voice.levels import LevelMeter, level
 from tony.core.voice.ports import WINDOW_BYTES, AudioInput, Stt, Vad
 from tony.core.voice.stages import Report, StageThread
 from tony.core.voice.timing import NullTimings, StageTimings
@@ -34,7 +33,6 @@ class Listener:
         report: Report,
         *,
         clock: Callable[[], float] = time.monotonic,
-        meter: LevelMeter | None = None,
         timings: StageTimings | NullTimings | None = None,
     ) -> None:
         self._audio = audio
@@ -42,7 +40,6 @@ class Listener:
         self._stt = stt
         self._report = report
         self._clock = clock
-        self._meter = meter or LevelMeter()
         self._timings = timings or NullTimings()
         self._turn: int | None = None
         self._lock = threading.Lock()
@@ -94,9 +91,6 @@ class Listener:
         self._detection.stop()
         self._transcription.stop()
 
-    def set_device(self, device: str | None) -> bool:
-        return self._audio.set_device(device)
-
     def _detect(self, item: tuple[_Session, bytes]) -> None:
         session, frame = item
         if session is not self._session or not session.capturing:
@@ -112,7 +106,6 @@ class Listener:
             self._detect_window(session, window)
 
     def _detect_window(self, session: _Session, window: bytes) -> None:
-        self._meter.set_input(level(window))
         speech = self._vad.is_speech(window)
         session.heard = session.heard or speech
         if speech:
@@ -152,7 +145,6 @@ class Listener:
     def _close_capture(self, session: _Session) -> None:
         with self._lock:
             was_capturing, session.capturing = session.capturing, False
-        self._meter.clear_input()
         if was_capturing:
             self._audio.close()
 

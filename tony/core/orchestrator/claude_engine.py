@@ -57,11 +57,6 @@ BUILTIN_TOOLS: tuple[str, ...] = (
 )
 
 
-def to_sdk_name(tool_id: str) -> str:
-    server, _, name = tool_id.partition(".")
-    return f"{MCP_PREFIX}{server}{SEPARATOR}{name}"
-
-
 def from_sdk_name(sdk_name: str) -> str | None:
     if not sdk_name.startswith(MCP_PREFIX):
         return None
