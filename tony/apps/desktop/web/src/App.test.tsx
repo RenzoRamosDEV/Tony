@@ -184,6 +184,18 @@ describe("App", () => {
     expect(chatRenders.count).toBe(before);
   });
 
+  it("reply mode and microphone changes do not re-render the chat", async () => {
+    const bridge = await mount();
+    const before = chatRenders.count;
+
+    bridge.emit(
+      { type: "reply_mode", ts: TS, mode: "text" },
+      { type: "voice_state", ts: TS, state: "ready", reason: null },
+    );
+
+    expect(chatRenders.count).toBe(before);
+  });
+
   it("answering the confirmation sends the command and hides the card", async () => {
     const bridge = await mount();
     bridge.emit(confirmation);
@@ -213,6 +225,16 @@ describe("App", () => {
 
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("dialog", { name: /PIN/ })).toBeInTheDocument();
+  });
+
+  it("cancelling the PIN prompt sends the cancel and closes it", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "auth", ts: TS, state: "locked", reason: "start", retry_in_s: 0 } as CoreEvent);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(bridge.sent).toEqual([{ type: "unlock", pin: null }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows a page error when the bridge is not available", async () => {

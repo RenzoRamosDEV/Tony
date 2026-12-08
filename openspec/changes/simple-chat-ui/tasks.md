@@ -37,12 +37,12 @@ All front-end commands run from the repo root with `npm --prefix tony/apps/deskt
 
 ## 7. Final verification
 
-- [ ] 7.1 Run `npm --prefix tony/apps/desktop/web test` and verify every suite passes without hangs (abort and investigate any run over a few minutes)
-- [ ] 7.2 Run `npm --prefix tony/apps/desktop/web run lint` and verify it exits 0
-- [ ] 7.3 Run `npm --prefix tony/apps/desktop/web run build` and verify `tony/apps/desktop/web/dist/index.html` is produced and no built asset references `three`
+- [x] 7.1 Run `npm --prefix tony/apps/desktop/web test` and verify every suite passes without hangs (abort and investigate any run over a few minutes)
+- [x] 7.2 Run `npm --prefix tony/apps/desktop/web run lint` and verify it exits 0
+- [x] 7.3 Run `npm --prefix tony/apps/desktop/web run build` and verify `tony/apps/desktop/web/dist/index.html` is produced and no built asset references `three`
 - [ ] 7.4 Run `uv run pytest -q` and verify everything passes; the only accepted failure is the pre-existing `tests/core/voice/test_loader.py::test_build_engines_passes_device_settings_through`, unrelated to this change, if present
-- [ ] 7.5 Mutation testing on the diff only: the Python diff is test/docs only (no production mutants); the front-end has no mutation tool installed, so apply targeted manual mutants to `SpeakToggle.tsx` (invert the on rule, treat `auto` as on, swap `both`/`text`, drop the command) and the pruned reducer branches (remove confirmation clearing, return a new object in `default`), confirm each is killed by a test, keep the exercise under 3 minutes, and record score and any justified survivor in the PR description
-- [ ] 7.6 Verify `git diff --stat` touches no file under `tony/apps/desktop/*.py`, `tony/core/`, `src/bridge/` or `config/`
+- [x] 7.5 Mutation testing on the diff only: the Python diff is test/docs only (no production mutants); the front-end has no mutation tool installed, so apply targeted manual mutants to `SpeakToggle.tsx` (invert the on rule, treat `auto` as on, swap `both`/`text`, drop the command) and the pruned reducer branches (remove confirmation clearing, return a new object in `default`), confirm each is killed by a test, keep the exercise under 3 minutes, and record score and any justified survivor in the PR description
+- [x] 7.6 Verify `git diff --stat` touches no file under `tony/apps/desktop/*.py`, `tony/core/`, `src/bridge/` or `config/`
 
 ## Workflow follow-up
 
