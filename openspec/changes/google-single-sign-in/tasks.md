@@ -71,10 +71,10 @@ Every implementation task follows Red → Green → Refactor: write the listed f
 
 ## 12. Integration checks
 
-- [ ] 12.1 Run the Python suite in chunks (`tests/core/google`, `tests/core/loader`, `tests/core/config`, `tests/core/mcp`, `tests/core/events`, `tests/core/orchestrator`, `tests/apps`, top-level `tests/test_*.py`) and `uv run ruff check . && uv run ruff format --check .`. Verify: every chunk passes and ruff reports nothing
-- [ ] 12.2 Run `uv run pytest -m web -q -p no:cacheprovider` after `npm --prefix tony/apps/desktop/web run build`. Verify: the offscreen page test passes with the new control present
+- [x] 12.1 Run the Python suite in chunks (`tests/core/google`, `tests/core/loader`, `tests/core/config`, `tests/core/mcp`, `tests/core/events`, `tests/core/orchestrator`, `tests/apps`, top-level `tests/test_*.py`) and `uv run ruff check . && uv run ruff format --check .`. Verify: every chunk passes and ruff reports nothing
+- [x] 12.2 Run `uv run pytest -m web -q -p no:cacheprovider` after `npm --prefix tony/apps/desktop/web run build`. Verify: the offscreen page test passes with the new control present
 - [ ] 12.3 Manual smoke test with the real Google client on Windows: `tony google connect` → consent → `tony google status` exit 0 → ask Viernes for today's calendar, the latest email and a Drive search → `tony google disconnect`. Verify: the three tools answer, and searching `logs/` for the first 10 characters of the refresh token returns nothing
-- [ ] 12.4 Run `openspec validate google-single-sign-in --strict`. Verify: it reports the change as valid
+- [x] 12.4 Run `openspec validate google-single-sign-in --strict`. Verify: it reports the change as valid
 
 ## Workflow follow-up
 
