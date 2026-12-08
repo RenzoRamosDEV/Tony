@@ -145,7 +145,6 @@ class CoreRuntime:
             self._startup_error = _describe(error)
             self._publish(core_events.error("startup", self._startup_error))
             return
-        self._config = config
         variables = load_variables(self._root, self._environ)
         masker = masker_for(variables)
         ui_publish = MaskingPublisher(masker, self._publish)
