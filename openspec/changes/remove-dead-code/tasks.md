@@ -78,8 +78,8 @@ Conventions:
 
 ## 7. chore(config): mark desktop.theme as accepted for compatibility (config decision)
 
-- [ ] 7.1 Red: add a test to `tests/core/config/test_settings.py` that a `config/tony.yaml` with `desktop: {theme: dark}` still loads, and that no module under `tony/` other than `settings.py` reads `.theme`. Do the second check with an AST scan of `tony/`. Verify the load half passes already (regression guard) and record that it is a guard, not a behaviour change
-- [ ] 7.2 Add a one-line comment on `DesktopSettings.theme` saying it is accepted for compatibility with existing configs and is unused. Verify `uv run pytest -q -p no:cacheprovider tests/core/config` passes
+- [x] 7.1 Red: add a test to `tests/core/config/test_settings.py` that a `config/tony.yaml` with `desktop: {theme: dark}` still loads, and that no module under `tony/` other than `settings.py` reads `.theme`. Do the second check with an AST scan of `tony/`. Verify the load half passes already (regression guard) and record that it is a guard, not a behaviour change
+- [x] 7.2 Add a one-line comment on `DesktopSettings.theme` saying it is accepted for compatibility with existing configs and is unused. Verify `uv run pytest -q -p no:cacheprovider tests/core/config` passes
 
 ## 8. refactor(core): delete unused helpers (CO-5, CO-6, CO-7)
 

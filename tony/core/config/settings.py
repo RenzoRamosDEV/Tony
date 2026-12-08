@@ -24,6 +24,7 @@ class VoiceSettings(_Strict):
 class DesktopSettings(_Strict):
     hotkey: str = "Super+J"
     tray: bool = True
+    # Accepted so existing configs keep loading; nothing reads it since the page theme was removed.
     theme: str = "system"
 
 

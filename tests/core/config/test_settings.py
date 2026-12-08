@@ -1,7 +1,12 @@
+import ast
+from pathlib import Path
+
 import pytest
 
 from tony.core.config.errors import DefinitionError
 from tony.core.config.settings import TonyConfig, VoiceSettings, load_config
+
+TONY = Path(__file__).resolve().parents[3] / "tony"
 
 DEFAULTS = {
     "front": "jarvis",
@@ -153,3 +158,21 @@ def test_negative_history_max_chars_is_rejected(tmp_path):
         load_config(tmp_path)
 
     assert info.value.field == "history_max_chars"
+
+
+def test_desktop_theme_is_still_accepted(tmp_path):
+    write_config(tmp_path, "desktop:\n  theme: dark\n")
+    assert load_config(tmp_path).desktop.theme == "dark"
+
+
+def test_no_module_reads_the_theme_setting():
+    readers = [
+        path.relative_to(TONY).as_posix()
+        for path in TONY.rglob("*.py")
+        if path.name != "settings.py"
+        and any(
+            isinstance(node, ast.Attribute) and node.attr == "theme"
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        )
+    ]
+    assert readers == []
