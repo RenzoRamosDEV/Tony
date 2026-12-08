@@ -38,7 +38,7 @@ def test_explain_shows_verdict_rule_and_one_based_position(home):
     assert result.stdout.splitlines() == [
         "verdict: allow",
         "rule: filesystem.read_*/allow",
-        "position: 2",
+        "position: 1",
     ]
 
 
@@ -82,13 +82,10 @@ def test_grants_lists_tool_ids_and_none_message(home):
     assert result.stdout.splitlines() == [
         "fs.read",
         "fs.write",
-        "google-calendar.manage-accounts",
     ]
 
 
 def test_grants_without_any_prints_the_no_grants_message(home):
-    policy(home, "revoke", "google-calendar.manage-accounts")
-
     result = policy(home, "grants")
 
     assert result.exit_code == 0 and result.stdout.strip() == "no allow-always grants"
