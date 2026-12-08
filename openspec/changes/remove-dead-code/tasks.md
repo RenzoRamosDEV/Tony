@@ -90,8 +90,8 @@ Conventions:
 
 ## 9. refactor(desktop): fold Observable into TrayPresenter (DH-3)
 
-- [ ] 9.1 Red: add a test to `tests/apps/desktop/presenters/test_tray.py` showing that a subscriber is called exactly once per state change and not for a repeated state, without importing `presenters.observable`. Verify it fails (or passes as a guard; if it passes, record that it pins the behaviour before the refactor)
-- [ ] 9.2 Move `subscribe` and the change notification into `TrayPresenter`, then delete `presenters/observable.py`. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/presenters tests/apps/desktop/test_tray.py` passes, and `uv run mutmut run "tony.apps.desktop.presenters.tray*"` scores above 95% within 3 minutes
+- [x] 9.1 Red: add a test to `tests/apps/desktop/presenters/test_tray.py` showing that a subscriber is called exactly once per state change and not for a repeated state, without importing `presenters.observable`. Verify it fails (or passes as a guard; if it passes, record that it pins the behaviour before the refactor)
+- [x] 9.2 Move `subscribe` and the change notification into `TrayPresenter`, then delete `presenters/observable.py`. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/presenters tests/apps/desktop/test_tray.py` passes, and `uv run mutmut run "tony.apps.desktop.presenters.tray*"` scores above 95% within 3 minutes
 
 ## 10. refactor(core): consolidate duplicated helpers (CO-8 to CO-11)
 
