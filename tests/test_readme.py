@@ -97,3 +97,11 @@ def test_no_anchor_link_points_to_a_missing_heading():
     anchors = {slug(h) for h in re.findall(r"^#+ (.+)$", README, re.M)}
     links = set(re.findall(r"\]\(#([^)]+)\)", README))
     assert links - anchors == set()
+
+
+def test_agents_section_documents_stdio_cwd():
+    text = section("Agentes: `agents/<nombre>/`")
+
+    assert "`cwd`" in text
+    assert "solo stdio" in text
+    assert "al arrancar" in text

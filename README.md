@@ -709,8 +709,11 @@ agents/edith/
 }
 ```
 
-Cada servidor define `command` (stdio, con `args` y `env` opcionales) o `url` (HTTP streamable,
-con `headers` opcionales), nunca ambos. Las tools se identifican como `<servidor>.<tool>`; el
+Cada servidor define `command` (stdio, con `args`, `env` y `cwd` opcionales) o `url` (HTTP
+streamable, con `headers` opcionales), nunca ambos. `cwd` (solo stdio) es el directorio de trabajo
+del proceso; admite marcadores `${NOMBRE}`, que se resuelven al arrancar el servidor como los de
+`args` y `env`, y si el directorio no existe solo ese servidor queda caído. Sin `cwd` el proceso
+hereda el directorio de trabajo de Tony. Las tools se identifican como `<servidor>.<tool>`; el
 nombre de servidor `tony` está reservado para las tools nativas (`tony.<nombre>`). Las claves
 `allow` y `confirm` se rechazan: los permisos pertenecen a `agents/edith/policy.yaml`. Los nombres
 de servidor solo admiten letras y dígitos separados por un único `-` o `_` (sin `.` ni `__`). Las
