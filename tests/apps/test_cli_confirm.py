@@ -44,7 +44,8 @@ def test_yes_on_the_terminal_runs_the_tool(tmp_path):
     assert json.loads(result.stdout) == OK
     assert result.stdout.count("\n") == 1
     question = (
-        f'Acción: filesystem.delete_file {{"path": "{notes}/a.md"}}. Regla: {RULE}. ¿Autoriza?'
+        f"Acción: filesystem.delete_file {json.dumps({'path': f'{notes}/a.md'})}. "
+        f"Regla: {RULE}. ¿Autoriza?"
     )
     assert question in result.stderr and "¿Autoriza?" not in result.stdout
     assert not (notes / "a.md").exists()

@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 
 from tony.core.events.messages import Decision
 from tony.core.guard.policy import NumericAbove, Policy, Rule, When
+from tony.core.platform import expand_user
 
 DEFAULT_RULE = "default"
 PATH_KEYS = ("path", "source", "destination")
@@ -78,4 +79,4 @@ def _path_args(args: dict[str, Any]) -> Iterator[str]:
 
 
 def _normalise(path: str) -> Path:
-    return Path(os.path.abspath(os.path.expanduser(path)))
+    return Path(os.path.abspath(expand_user(path)))

@@ -10,20 +10,24 @@ from tony.apps.desktop.instance_channel import (
 
 def test_inside_flatpak_the_socket_lives_in_the_app_runtime_dir():
     environ = {"XDG_RUNTIME_DIR": "/run/user/1000", "FLATPAK_ID": "io.github.renzoramosdev.Tony"}
-    assert socket_name(environ, uid=1000) == (
+    assert socket_name(environ, user="1000") == (
         "/run/user/1000/app/io.github.renzoramosdev.Tony/tony.sock"
     )
 
 
 def test_outside_flatpak_the_socket_lives_in_the_runtime_dir():
-    assert socket_name({"XDG_RUNTIME_DIR": "/run/user/1000"}, uid=1000) == (
+    assert socket_name({"XDG_RUNTIME_DIR": "/run/user/1000"}, user="1000") == (
         "/run/user/1000/tony-desktop.sock"
     )
 
 
 @pytest.mark.parametrize("environ", [{}, {"XDG_RUNTIME_DIR": ""}, {"FLATPAK_ID": "x"}])
 def test_without_runtime_dir_a_per_user_name_is_used(environ):
-    assert socket_name(environ, uid=1000) == "tony-desktop-1000"
+    assert socket_name(environ, user="1000") == "tony-desktop-1000"
+
+
+def test_on_windows_the_name_carries_the_login():
+    assert socket_name({}, user="Renzo_Ramos") == "tony-desktop-Renzo_Ramos"
 
 
 @pytest.mark.parametrize(

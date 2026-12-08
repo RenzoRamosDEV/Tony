@@ -11,7 +11,7 @@ FILE = "agents/edith/policy.yaml"
 def write_policy(root, text, guard="edith"):
     folder = root / "agents" / guard
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "policy.yaml").write_text(text)
+    (folder / "policy.yaml").write_text(text, encoding="utf-8", newline="\n")
 
 
 def load_error(root, guard="edith"):

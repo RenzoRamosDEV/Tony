@@ -44,7 +44,7 @@ def write_log(home, task_id, outcome, *, contexto="ctx", objetivo="Borra a.md"):
     ]
     if outcome:
         events.append({"type": "task_finished", "outcome": outcome})
-    path.write_text("\n".join(json.dumps(e) for e in events) + "\n")
+    path.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
     old = time.time() - 7200
     os.utime(path, (old, old))
 
@@ -80,7 +80,7 @@ def test_list_shows_recoverable_tasks_and_labelled_actions(world):
     home, notes = world
     write_log(home, OLD, "cancelled")
     write_log(home, OTHER, "ok")
-    (notes / "a.md").write_text("antes")
+    (notes / "a.md").write_text("antes", encoding="utf-8")
     undoable = seed_action(home, OLD, "filesystem.write_file", pre_image_of=notes / "a.md")
     plain = seed_action(home, OLD, "shell.run")
     seed_action(home, OLD, "shell.run", state="failed")
@@ -131,7 +131,7 @@ def test_resume_runs_a_new_task_with_the_note(world):
     assert engine.request.contexto.endswith("ctx original")
     new_logs = [p for p in (home / "logs" / "tasks").glob("*.jsonl") if p.stem != OLD]
     assert len(new_logs) == 1
-    first = json.loads(new_logs[0].read_text().splitlines()[0])
+    first = json.loads(new_logs[0].read_text(encoding="utf-8").splitlines()[0])
     assert first["resumed_from"] == OLD
     assert new_logs[0].stem != OLD
     assert first["task"]["objetivo"] == "Borra a.md"
@@ -184,7 +184,7 @@ def do_write(home, notes, new="nuevo"):
     args = {"path": str(target), "content": new}
     call_id = journal.prepared("t1", "viernes", "filesystem.write_file", "d")
     store.keep(call_id, "filesystem.write_file", args)
-    target.write_text(new)
+    target.write_text(new, encoding="utf-8")
     journal.transition(call_id, "succeeded", store.written_digest("filesystem.write_file", args))
     journal.close()
     return call_id
@@ -197,11 +197,11 @@ def test_undo_restores_the_previous_content_through_the_guard(tmp_path):
     result, _ = invoke(home, "undo", call_id, answer="s\n")
 
     assert result.exit_code == 0
-    assert (notes / "a.md").read_text() == "# Nota A\nComprar pan."
+    assert (notes / "a.md").read_text(encoding="utf-8") == "# Nota A\nComprar pan."
     assert any(
         json.loads(line)["tool"] == "filesystem.write_file"
         for log in (home / "logs" / "audit.jsonl",)
-        for line in log.read_text().splitlines()
+        for line in log.read_text(encoding="utf-8").splitlines()
     )
 
 
@@ -212,19 +212,19 @@ def test_undo_denied_by_the_user_writes_nothing(tmp_path):
     result, _ = invoke(home, "undo", call_id, answer="n\n")
 
     assert result.exit_code != 0
-    assert (notes / "a.md").read_text() == "nuevo"
+    assert (notes / "a.md").read_text(encoding="utf-8") == "nuevo"
 
 
 def test_undo_refuses_when_the_file_changed(world):
     home, notes = world
     call_id = do_write(home, notes)
-    (notes / "a.md").write_text("editado a mano")
+    (notes / "a.md").write_text("editado a mano", encoding="utf-8")
 
     result, _ = invoke(home, "undo", call_id)
 
     assert result.exit_code != 0
     assert "file changed since the action" in result.output
-    assert (notes / "a.md").read_text() == "editado a mano"
+    assert (notes / "a.md").read_text(encoding="utf-8") == "editado a mano"
 
 
 def test_undo_refusals_for_unknown_and_irreversible_calls(world):

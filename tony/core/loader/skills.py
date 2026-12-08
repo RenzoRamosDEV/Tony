@@ -57,7 +57,7 @@ def _is_plain_folder_name(name: str) -> bool:
 
 
 def _parse_skill(path: Path, file: str) -> Skill:
-    raw, body = split_frontmatter((path / SKILL_FILE).read_text(), file)
+    raw, body = split_frontmatter((path / SKILL_FILE).read_text(encoding="utf-8"), file)
     try:
         frontmatter = _SkillFrontmatter.model_validate(raw)
     except ValidationError as error:

@@ -21,11 +21,13 @@ WORKER_MD = "---\nname: {name}\nrole: {role}\n---\nPrompt.\n"
 def home(tmp_path):
     folder = tmp_path / "agents" / "viernes"
     (folder / "tool").mkdir(parents=True)
-    (folder / "agent.md").write_text(WORKER_MD.format(name="viernes", role="worker"))
-    (folder / "tool" / "tool.json").write_text(ORIGINAL)
+    (folder / "agent.md").write_text(
+        WORKER_MD.format(name="viernes", role="worker"), encoding="utf-8"
+    )
+    (folder / "tool" / "tool.json").write_text(ORIGINAL, encoding="utf-8")
     edith = tmp_path / "agents" / "edith"
     edith.mkdir()
-    (edith / "agent.md").write_text(WORKER_MD.format(name="edith", role="guard"))
+    (edith / "agent.md").write_text(WORKER_MD.format(name="edith", role="guard"), encoding="utf-8")
     return tmp_path
 
 
@@ -34,7 +36,7 @@ def add(home, name="notas", entry=None, key="viernes", **options):
 
 
 def text(home, file=FILE):
-    return (home / file).read_text()
+    return (home / file).read_text(encoding="utf-8")
 
 
 def test_entry_appended_keeping_order_and_native(home):
@@ -111,22 +113,25 @@ def test_missing_tool_json_names_path(home):
 def test_subagent_target(home):
     sub = home / "agents/viernes/subagents/resumidor"
     (sub / "tool").mkdir(parents=True)
-    (sub / "agent.md").write_text(WORKER_MD.format(name="resumidor", role="worker"))
-    (sub / "tool/tool.json").write_text('{"mcpServers": {}}\n')
+    (sub / "agent.md").write_text(
+        WORKER_MD.format(name="resumidor", role="worker"), encoding="utf-8"
+    )
+    (sub / "tool/tool.json").write_text('{"mcpServers": {}}\n', encoding="utf-8")
 
     assert add(home, key="viernes/resumidor") == (
         "agents/viernes/subagents/resumidor/tool/tool.json"
     )
-    assert json.loads((sub / "tool/tool.json").read_text())["mcpServers"] == {
+    assert json.loads((sub / "tool/tool.json").read_text(encoding="utf-8"))["mcpServers"] == {
         "notas": {"command": "uvx"}
     }
 
 
 HOLD_LOCK = textwrap.dedent(
     """
-    import fcntl, sys, time
+    import sys, time
+    from tony.core.platform import try_lock_file
     handle = open(sys.argv[1], "a")
-    fcntl.flock(handle, fcntl.LOCK_EX)
+    assert try_lock_file(handle)
     print("locked", flush=True)
     time.sleep(10)
     """
@@ -186,7 +191,7 @@ def test_failing_replace_leaves_original(home, monkeypatch):
 
 @pytest.mark.parametrize("broken", ["roto", "[]"])
 def test_invalid_existing_file_names_it_and_is_unchanged(home, broken):
-    (home / FILE).write_text(broken)
+    (home / FILE).write_text(broken, encoding="utf-8")
 
     with pytest.raises(DefinitionError) as info:
         add(home)
@@ -203,7 +208,7 @@ def test_duplicate_message_names_server_and_file(home):
 
 
 def test_file_without_servers_key_gets_one(home):
-    (home / FILE).write_text("{}")
+    (home / FILE).write_text("{}", encoding="utf-8")
 
     add(home)
 
@@ -216,7 +221,7 @@ def test_folder_without_readable_role_is_not_a_guard(home, agent_md):
     if agent_md is None:
         md.unlink()
     else:
-        md.write_text(agent_md)
+        md.write_text(agent_md, encoding="utf-8")
 
     assert add(home) == FILE
 

@@ -59,7 +59,7 @@ async def run(home, engine, published=None, guard=None):
 
 def task_log(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_only_the_real_source_survives_with_a_warning(tmp_path):
@@ -137,7 +137,7 @@ async def test_masked_secret_in_an_excerpt_still_matches(tmp_path):
     entry = fake_fs_entry(str(tmp_path), env={"TOKEN": "${GITHUB_TOKEN}"})
     home, _ = make_viernes_home(tmp_path, {"extra": entry})
     (home / "config").mkdir(exist_ok=True)
-    (home / "config" / ".env").write_text("GITHUB_TOKEN=s3cr3t-value\n")
+    (home / "config" / ".env").write_text("GITHUB_TOKEN=s3cr3t-value\n", encoding="utf-8")
     echo = CallTool("extra.echo_env", {"name": "TOKEN"})
     engine = FakeModelEngine([echo, Final(structured=result_with(source("s3cr3t-value")))])
 

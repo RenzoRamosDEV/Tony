@@ -54,7 +54,7 @@ def make(tmp_path, *, unlocked=True, delay=0.0, wait_s=0.05, phrase="Un momento,
 
 
 def prefs_text(tmp_path):
-    return (tmp_path / PREFERENCES_FILE).read_text()
+    return (tmp_path / PREFERENCES_FILE).read_text(encoding="utf-8")
 
 
 def test_exactly_the_three_control_tools(tmp_path):

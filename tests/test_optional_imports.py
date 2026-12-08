@@ -46,7 +46,9 @@ def test_only_engine_and_system_adapters_import_optional_extras():
 
 def test_imported_roots_detects_lazy_imports(tmp_path):
     module = tmp_path / "m.py"
-    module.write_text("def f():\n    import torch.nn\n    from numpy import zeros\n")
+    module.write_text(
+        "def f():\n    import torch.nn\n    from numpy import zeros\n", encoding="utf-8"
+    )
     assert _imported_roots(module) == {"torch", "numpy"}
 
 

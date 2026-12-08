@@ -4,31 +4,61 @@ import pytest
 
 from tony.core.config.secrets import SECRET_NAME, Variables, load_variables, resolve_home
 
+HOME = Path("/perfil")
+
+
+def load(root, environ):
+    return load_variables(root, environ=environ, home=lambda: HOME)
+
 
 def write_env(root, text):
     (root / "config").mkdir(exist_ok=True)
-    (root / "config" / ".env").write_text(text)
+    (root / "config" / ".env").write_text(text, encoding="utf-8")
 
 
 def test_missing_env_file_is_allowed(tmp_path):
-    variables = load_variables(tmp_path, environ={})
+    variables = load(tmp_path, {})
 
-    assert variables == Variables(values={}, env_file_values={}, secret_names=frozenset())
+    assert variables == Variables(
+        values={"HOME": str(HOME)}, env_file_values={}, secret_names=frozenset()
+    )
 
 
 def test_reads_values_from_env_file(tmp_path):
     write_env(tmp_path, "GITHUB_TOKEN=s3cr3t\n# comment\nOTHER='quoted value'\n")
 
-    variables = load_variables(tmp_path, environ={})
+    variables = load(tmp_path, {"HOME": "/home/x"})
 
-    assert variables.values == {"GITHUB_TOKEN": "s3cr3t", "OTHER": "quoted value"}
+    assert variables.values == {
+        "GITHUB_TOKEN": "s3cr3t",
+        "OTHER": "quoted value",
+        "HOME": "/home/x",
+    }
     assert variables.env_file_values == {"GITHUB_TOKEN": "s3cr3t", "OTHER": "quoted value"}
 
 
 def test_keeps_variable_name_case(tmp_path):
     write_env(tmp_path, "MixedCase=v\n")
 
-    assert load_variables(tmp_path, environ={}).values == {"MixedCase": "v"}
+    assert load(tmp_path, {"HOME": "/home/x"}).values == {"MixedCase": "v", "HOME": "/home/x"}
+
+
+def test_home_defaults_to_the_user_profile_when_undefined(tmp_path):
+    assert load(tmp_path, {}).values["HOME"] == str(HOME)
+
+
+def test_home_from_the_environment_wins(tmp_path):
+    assert load(tmp_path, {"HOME": "D:/home"}).values["HOME"] == "D:/home"
+
+
+def test_home_from_the_env_file_wins_over_the_default(tmp_path):
+    write_env(tmp_path, "HOME=E:/tony-home\n")
+
+    assert load(tmp_path, {}).values["HOME"] == "E:/tony-home"
+
+
+def test_default_home_is_not_a_secret(tmp_path):
+    assert "HOME" not in load(tmp_path, {}).secret_names
 
 
 def test_includes_process_environment(tmp_path):
@@ -41,9 +71,9 @@ def test_includes_process_environment(tmp_path):
 def test_process_environment_overrides_env_file(tmp_path):
     write_env(tmp_path, "TOKEN=from-file\nONLY_FILE=f\n")
 
-    variables = load_variables(tmp_path, environ={"TOKEN": "from-env"})
+    variables = load(tmp_path, {"TOKEN": "from-env", "HOME": "/home/x"})
 
-    assert variables.values == {"TOKEN": "from-env", "ONLY_FILE": "f"}
+    assert variables.values == {"TOKEN": "from-env", "ONLY_FILE": "f", "HOME": "/home/x"}
     assert variables.env_file_values == {"TOKEN": "from-file", "ONLY_FILE": "f"}
 
 

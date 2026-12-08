@@ -15,7 +15,7 @@ NATIVE = {"read_skill", "run_subagent"}
 def write(root, file, text):
     path = root / file
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
 
 
 @pytest.fixture

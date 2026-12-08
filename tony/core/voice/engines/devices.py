@@ -1,5 +1,7 @@
+import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 _SINK = "Audio/Sink"
 _SOURCE = "Audio/Source"
@@ -25,9 +27,51 @@ class DeviceInfo:
     is_default: bool
 
 
-def list_devices(*, query: Callable[[], list[dict[str, Any]]] = _default_query) -> tuple[DeviceInfo, ...]:
+def _has_pw_dump() -> bool:
+    return shutil.which("pw-dump") is not None
+
+
+def _library_devices() -> tuple["DeviceInfo", ...]:
+    try:
+        import sounddevice
+    except Exception:
+        return ()
+    return devices_from_library(sounddevice)
+
+
+def devices_from_library(library: Any) -> tuple["DeviceInfo", ...]:
+    """The audio library's view without PipeWire (always on Windows): the devices of the
+    default host API, one entry per direction they support, defaults flagged."""
+    try:
+        listed = library.query_devices()
+        host_api = library.default.hostapi
+        default_input, default_output = library.default.device
+    except Exception:
+        return ()
+    devices: list[DeviceInfo] = []
+    for index, device in enumerate(listed):
+        if device["hostapi"] != host_api:
+            continue
+        if device["max_input_channels"] > 0:
+            devices.append(DeviceInfo(device["name"], "input", index == default_input))
+        if device["max_output_channels"] > 0:
+            devices.append(DeviceInfo(device["name"], "output", index == default_output))
+    return tuple(devices)
+
+
+def list_devices(
+    *,
+    query: Callable[[], list[dict[str, Any]]] | None = None,
+    has_pw_dump: Callable[[], bool] = _has_pw_dump,
+    fallback: Callable[[], tuple["DeviceInfo", ...]] = _library_devices,
+) -> tuple["DeviceInfo", ...]:
     """The real sinks/sources PipeWire routes audio to, matching what the desktop's own sound
-    settings show: no ALSA duplicates, app streams or internal helper nodes."""
+    settings show: no ALSA duplicates, app streams or internal helper nodes. Without
+    `pw-dump` the audio library's devices are listed instead."""
+    if query is None:
+        if not has_pw_dump():
+            return fallback()
+        query = _default_query
     try:
         nodes = query()
     except Exception:

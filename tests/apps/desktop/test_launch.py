@@ -2,6 +2,7 @@ import functools
 
 from tests.apps.desktop.test_app import fake_factory
 from tests.fakes.web_view import FakeWebView
+from tests.platforms import posix_only
 from tony.apps.desktop import app as desktop_app
 
 launch = functools.partial(desktop_app.launch, view_factory=FakeWebView)
@@ -128,7 +129,9 @@ def test_an_invalid_hotkey_is_published_and_the_app_keeps_running(qtbot, tmp_pat
     from tony.apps.desktop.widgets.main_window import MainWindow
 
     (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "tony.yaml").write_text("desktop:\n  hotkey: 'Super+'\n")
+    (tmp_path / "config" / "tony.yaml").write_text(
+        "desktop:\n  hotkey: 'Super+'\n", encoding="utf-8"
+    )
     published, seen = [], []
     dispatch = MainWindow.dispatch
 
@@ -157,6 +160,7 @@ def test_an_invalid_hotkey_is_published_and_the_app_keeps_running(qtbot, tmp_pat
     assert any("desktop.hotkey" in event["message"] for event in errors)
 
 
+@posix_only  # session types only exist on Linux; Windows always registers
 def test_no_hotkey_on_wayland(qtbot, tmp_path):
     from tests.fakes.desktop import FakeHotkeys
 

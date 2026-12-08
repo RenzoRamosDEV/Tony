@@ -104,7 +104,7 @@ async def test_start_with_a_valid_lock_asks_for_the_pin(tmp_path):
 async def test_slot_error_is_published_and_commands_keep_being_handled(tmp_path):
     home, _ = home_for(tmp_path)
     (home / "config").mkdir()
-    (home / "config" / "tony.yaml").write_text("front: edith\n")
+    (home / "config" / "tony.yaml").write_text("front: edith\n", encoding="utf-8")
     events = []
     runtime = CoreRuntime(
         home, events.append, chat_engine=FakeChatEngine(), engine=None, environ={}
@@ -146,13 +146,13 @@ async def test_set_mode_persists_and_publishes(tmp_path):
         modes = await harness.wait_for("reply_mode", 2)
 
     assert modes[-1]["mode"] == "text"
-    assert (home / PREFERENCES_FILE).read_text() == "reply_mode: text\n"
+    assert (home / PREFERENCES_FILE).read_text(encoding="utf-8") == "reply_mode: text\n"
 
 
 async def test_initial_mode_comes_from_preferences(tmp_path):
     home, _ = home_for(tmp_path)
     (home / "memory").mkdir()
-    (home / PREFERENCES_FILE).write_text("reply_mode: voice\n")
+    (home / PREFERENCES_FILE).write_text("reply_mode: voice\n", encoding="utf-8")
 
     async with Harness(home) as harness:
         pass

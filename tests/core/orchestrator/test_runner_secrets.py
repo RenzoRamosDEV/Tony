@@ -14,7 +14,7 @@ OK = {"resumen": "ok", "datos": None, "pasos": [], "errores": []}
 
 def write_env(home, text):
     (home / "config").mkdir(exist_ok=True)
-    (home / "config" / ".env").write_text(text)
+    (home / "config" / ".env").write_text(text, encoding="utf-8")
 
 
 async def run(home, steps, environ):
@@ -27,7 +27,7 @@ async def run(home, steps, environ):
         task_id_factory=lambda: TASK_ID,
     )
     await run_task("viernes", REQUEST, deps)
-    log = (home / "logs" / "tasks" / f"{TASK_ID}.jsonl").read_text()
+    log = (home / "logs" / "tasks" / f"{TASK_ID}.jsonl").read_text(encoding="utf-8")
     return engine.replies, log, [json.loads(line) for line in log.splitlines()]
 
 
@@ -78,7 +78,7 @@ async def test_secret_looking_process_variable_is_masked(tmp_path):
 
 async def test_env_file_value_unused_by_any_server_is_still_masked(tmp_path):
     home, notes = make_viernes_home(tmp_path)
-    (notes / "b.md").write_text("clave s3cr3t")
+    (notes / "b.md").write_text("clave s3cr3t", encoding="utf-8")
     write_env(home, "GITHUB_TOKEN=s3cr3t\n")
 
     replies, log, _ = await run(

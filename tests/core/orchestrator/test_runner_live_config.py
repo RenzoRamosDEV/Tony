@@ -54,13 +54,13 @@ def spec(servers=None, native=None):
 
 
 def audit(home):
-    lines = (home / "logs" / "audit.jsonl").read_text().splitlines()
+    lines = (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
     return [(line["agent"], line["tool"], line["rule"]) for line in map(json.loads, lines)]
 
 
 async def test_policy_source_used_and_invalid_policy_file_ignored(tmp_path):
     home, _ = make_viernes_home(tmp_path)
-    (home / "agents/edith/policy.yaml").write_text("default: [roto\n")
+    (home / "agents/edith/policy.yaml").write_text("default: [roto\n", encoding="utf-8")
     engine = FakeModelEngine([READ, Final(structured=OK)])
 
     await run_task(
@@ -75,7 +75,7 @@ async def test_policy_source_used_and_invalid_policy_file_ignored(tmp_path):
 
 async def test_without_policy_source_invalid_policy_file_fails(tmp_path):
     home, _ = make_viernes_home(tmp_path)
-    (home / "agents/edith/policy.yaml").write_text("default: [roto\n")
+    (home / "agents/edith/policy.yaml").write_text("default: [roto\n", encoding="utf-8")
 
     with pytest.raises(DefinitionError) as info:
         await run_task("viernes", REQUEST, RunDeps(root=home, engine=FakeModelEngine([])))
@@ -84,7 +84,9 @@ async def test_without_policy_source_invalid_policy_file_fails(tmp_path):
 
 async def test_tool_specs_used_and_invalid_tool_json_ignored(tmp_path):
     home, notes = make_viernes_home(tmp_path)
-    (home / "agents/viernes/tool/tool.json").write_text('{"mcpServers": {}, "confirm": []}')
+    (home / "agents/viernes/tool/tool.json").write_text(
+        '{"mcpServers": {}, "confirm": []}', encoding="utf-8"
+    )
     specs = DictSpecs({"viernes": spec({"notas": fake_fs_entry(str(notes))})})
     engine = FakeModelEngine([Final(structured=OK)])
 
@@ -99,7 +101,7 @@ async def test_tool_specs_used_and_invalid_tool_json_ignored(tmp_path):
 async def test_subagent_tool_spec_from_source(tmp_path):
     home, notes = make_viernes_home(tmp_path)
     sub = write_subagent(home, "resumidor")
-    (sub / "tool" / "tool.json").write_text("roto")
+    (sub / "tool" / "tool.json").write_text("roto", encoding="utf-8")
     specs = DictSpecs(
         {
             "viernes": spec({"filesystem": fake_fs_entry(str(notes))}, ["run_subagent"]),

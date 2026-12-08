@@ -15,7 +15,7 @@ OK = {"resumen": "todo bien", "datos": None, "pasos": [], "errores": []}
 
 def first_log_event(home):
     (path,) = (home / "logs" / "tasks").glob("*.jsonl")
-    return json.loads(path.read_text().splitlines()[0])
+    return json.loads(path.read_text(encoding="utf-8").splitlines()[0])
 
 
 async def test_runs_the_prompt_as_a_routine_task(tmp_path):

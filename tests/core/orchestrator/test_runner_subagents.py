@@ -43,7 +43,10 @@ def make_home(tmp_path, policy=None, sub_role=None):
     folder = write_subagent(home, "resumidor", servers={"filesystem": fake_fs_entry(str(notes))})
     if sub_role:
         md = folder / "agent.md"
-        md.write_text(md.read_text().replace("role: worker", f"role: {sub_role}"))
+        md.write_text(
+            md.read_text(encoding="utf-8").replace("role: worker", f"role: {sub_role}"),
+            encoding="utf-8",
+        )
     return home, notes
 
 
@@ -64,12 +67,12 @@ async def run(home, scripts, published=None):
 
 def log_lines(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def audit_lines(home):
     path = home / "logs" / "audit.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def sub_reply(engine):
@@ -226,10 +229,14 @@ async def test_subagent_runs_its_own_model_request_and_natives(tmp_path):
     home, _ = make_home(tmp_path)
     folder = home / "agents/viernes/subagents/resumidor"
     md = folder / "agent.md"
-    md.write_text(md.read_text().replace("model: claude-sonnet", "model: claude-haiku"))
+    md.write_text(
+        md.read_text(encoding="utf-8").replace("model: claude-sonnet", "model: claude-haiku"),
+        encoding="utf-8",
+    )
     tool_json = folder / "tool/tool.json"
     tool_json.write_text(
-        json.dumps({**json.loads(tool_json.read_text()), "native": ["read_skill"]})
+        json.dumps({**json.loads(tool_json.read_text(encoding="utf-8")), "native": ["read_skill"]}),
+        encoding="utf-8",
     )
 
     engine, _ = await run(

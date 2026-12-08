@@ -100,7 +100,7 @@ def _agent_checks(root: Path, key: str, config: TonyConfig) -> list[Check]:
             _definition(
                 agent_file,
                 lambda: parse_agent(
-                    (root / agent_file).read_text(),
+                    (root / agent_file).read_text(encoding="utf-8"),
                     folder=key.rsplit("/", 1)[-1],
                     file=agent_file,
                     models=config.models,

@@ -23,6 +23,7 @@ from tony.apps.desktop.window_controls import WindowControls
 from tony.core.config.settings import DesktopSettings, load_config
 from tony.core.events import core_events
 from tony.core.events.core_events import Publisher
+from tony.core.platform import user_id
 
 RuntimeFactory = Callable[[Publisher], Runtime]
 EventLoop = Callable[[QApplication, MainWindow], int]
@@ -176,7 +177,7 @@ def launch(
     from PySide6 import QtWebEngineWidgets  # noqa: F401
 
     app = QApplication.instance() or QApplication(sys.argv)
-    channel = channel or LocalChannel(socket_name(environ, os.getuid()))
+    channel = channel or LocalChannel(socket_name(environ, user_id()))
     if channel.send("focus" if focus else "show"):
         return 0
     window, core = open_desktop(

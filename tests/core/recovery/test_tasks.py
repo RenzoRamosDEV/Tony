@@ -22,7 +22,7 @@ def write_log(root, task_id, events, *, age_s=10_000):
     path = root / "logs" / "tasks" / f"{task_id}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     stamp = (NOW - timedelta(seconds=age_s)).timestamp()
     os.utime(path, (stamp, stamp))
     return path

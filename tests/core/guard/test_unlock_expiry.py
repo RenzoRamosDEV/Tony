@@ -35,7 +35,7 @@ def test_is_valid_false_after_expiry(tmp_path):
 def test_corrupt_file_is_not_valid(tmp_path, content):
     path = tmp_path / "config" / "edith.session"
     path.parent.mkdir(parents=True)
-    path.write_text(content)
+    path.write_text(content, encoding="utf-8")
     assert not UnlockExpiry(tmp_path).is_valid()
 
 

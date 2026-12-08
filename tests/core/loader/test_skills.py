@@ -10,7 +10,7 @@ SKILLS = "agents/viernes/skills"
 def write_skill(root, name, text, base=SKILLS):
     folder = root / base / name
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "SKILL.md").write_text(text)
+    (folder / "SKILL.md").write_text(text, encoding="utf-8")
 
 
 def skill_text(name, description="Resume notas", body="Paso 1..."):
@@ -59,7 +59,7 @@ def test_invalid_skill_reported_and_left_out(tmp_path, text, field):
 
 def test_non_directories_and_folders_without_skill_md_ignored(tmp_path):
     (tmp_path / SKILLS / "vacia").mkdir(parents=True)
-    (tmp_path / SKILLS / "suelto.md").write_text(skill_text("suelto"))
+    (tmp_path / SKILLS / "suelto.md").write_text(skill_text("suelto"), encoding="utf-8")
 
     assert list_skills(tmp_path, "viernes") == ([], [])
 

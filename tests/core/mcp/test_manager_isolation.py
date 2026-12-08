@@ -18,6 +18,8 @@ HOST = {
     "LOGNAME": "u",
     "PATH": os.environ.get("PATH", ""),
     "HOME": os.environ.get("HOME", ""),
+    # A real Windows host has these; without them no process starts there.
+    **{name: os.environ[name] for name in ("SYSTEMROOT", "PATHEXT") if name in os.environ},
 }
 
 

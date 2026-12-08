@@ -1,9 +1,12 @@
 import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
 
 from tests.fakes.fake_mpv import FakeMpv
+from tests.platforms import WINDOWS, posix_only
+from tony.core.music.ipc import PIPE_PREFIX
 from tony.core.music.mpv import MpvBackend
 from tony.core.music.ports import MusicError, Status, Track
 
@@ -13,6 +16,9 @@ B = Track("Cancion, con «comas» y ñ", "https://stream/b")
 
 @pytest.fixture
 def socket_path():
+    if WINDOWS:
+        yield Path(f"{PIPE_PREFIX}tony-mpv-test-{uuid.uuid4().hex}")
+        return
     with tempfile.TemporaryDirectory(prefix="tm") as folder:
         yield Path(folder) / "m.sock"
 
@@ -74,8 +80,9 @@ def test_mpv_announces_itself_to_the_sound_system_as_tony(mpv, socket_path):
     assert "--audio-client-name=Tony" in spawner.argvs[0]
 
 
+@posix_only  # a named pipe leaves no file behind
 def test_stale_socket_file_is_replaced_before_spawning(mpv, socket_path):
-    socket_path.write_text("")
+    socket_path.write_text("", encoding="utf-8")
     spawner = Spawner(mpv)
 
     backend(socket_path, spawner).load(A)
@@ -249,3 +256,12 @@ def test_mpv_command_error_surfaces_its_message(running):
 
     with pytest.raises(MusicError, match="mpv: boom"):
         sut.pause()
+
+
+def test_mpv_that_never_answers_is_an_error_after_the_timeout(running, monkeypatch):
+    backend_, mpv, _ = running
+    mpv.silent = True
+    monkeypatch.setattr("tony.core.music.mpv.IPC_TIMEOUT_SECONDS", 0.2)
+
+    with pytest.raises(MusicError, match="no pude hablar con mpv."):
+        backend_.set_volume(10)

@@ -20,14 +20,14 @@ def do_write(journal, store, target, new="nuevo", *, state="succeeded", tool=WRI
     args = {"path": str(target), "content": new}
     call_id = journal.prepared("t1", "viernes", tool, "d")
     store.keep(call_id, tool, args)
-    target.write_text(new)
+    target.write_text(new, encoding="utf-8")
     journal.transition(call_id, state, store.written_digest(tool, args))
     return call_id
 
 
 def test_plan_restores_previous_content_for_an_unchanged_file(parts):
     journal, store, target = parts
-    target.write_text("antes")
+    target.write_text("antes", encoding="utf-8")
     call_id = do_write(journal, store, target)
 
     plan = plan_undo(journal, store, call_id)
@@ -38,9 +38,9 @@ def test_plan_restores_previous_content_for_an_unchanged_file(parts):
 
 def test_changed_file_is_refused(parts):
     journal, store, target = parts
-    target.write_text("antes")
+    target.write_text("antes", encoding="utf-8")
     call_id = do_write(journal, store, target)
-    target.write_text("otra cosa")
+    target.write_text("otra cosa", encoding="utf-8")
 
     with pytest.raises(UndoRefusedError, match="file changed since the action"):
         plan_undo(journal, store, call_id)
@@ -48,7 +48,7 @@ def test_changed_file_is_refused(parts):
 
 def test_missing_file_counts_as_changed(parts):
     journal, store, target = parts
-    target.write_text("antes")
+    target.write_text("antes", encoding="utf-8")
     call_id = do_write(journal, store, target)
     target.unlink()
 
@@ -65,7 +65,7 @@ def test_unknown_call(parts):
 
 def test_action_that_did_not_succeed(parts):
     journal, store, target = parts
-    target.write_text("antes")
+    target.write_text("antes", encoding="utf-8")
     call_id = do_write(journal, store, target, state="failed")
 
     with pytest.raises(UndoRefusedError, match="is not succeeded"):

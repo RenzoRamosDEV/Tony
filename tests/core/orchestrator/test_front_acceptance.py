@@ -67,7 +67,10 @@ async def test_jarvis_delegates_a_listing_and_reading_to_viernes(tmp_path):
     assert reply == "Tiene una nota sobre la compra, señor."
     assert json.loads(chat.replies[0].text) == RESULT
     assert not [tool for tool in worker.offered if tool.startswith("tony.")]
-    audit = [json.loads(raw) for raw in (home / "logs" / "audit.jsonl").read_text().splitlines()]
+    audit = [
+        json.loads(raw)
+        for raw in (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert [(line["agent"], line["tool"]) for line in audit] == [
         ("viernes", "filesystem.list_directory"),
         ("viernes", "filesystem.read_file"),

@@ -71,7 +71,9 @@ class TestAuditLog:
             CALL, CONFIRMED, args_preview=args_preview(CALL.args, SecretMasker()), duration_ms=8423
         )
 
-        assert (tmp_path / AUDIT_FILE).read_text() == GOLDEN.read_text()
+        assert (tmp_path / AUDIT_FILE).read_text(encoding="utf-8") == GOLDEN.read_text(
+            encoding="utf-8"
+        )
 
     def test_creates_logs_folder_and_appends_one_line_per_call(self, tmp_path):
         log = AuditLog(tmp_path, clock=fixed_clock)
@@ -108,7 +110,7 @@ class TestAuditLog:
 
         log.append(CALL, CONFIRMED, args_preview="p", duration_ms=1)
 
-        line = json.loads((tmp_path / AUDIT_FILE).read_text())
+        line = json.loads((tmp_path / AUDIT_FILE).read_text(encoding="utf-8"))
         assert line["ts"] == "2026-10-31T23:30:00Z"
 
     def test_non_ascii_written_as_is(self, tmp_path):
@@ -124,7 +126,7 @@ class TestApprovalId:
         AuditLog(tmp_path, clock=fixed_clock).append(
             CALL, ruling, args_preview="p", duration_ms=1, approval_id=approval_id
         )
-        return json.loads((tmp_path / AUDIT_FILE).read_text())
+        return json.loads((tmp_path / AUDIT_FILE).read_text(encoding="utf-8"))
 
     def test_confirm_line_records_the_approval_id(self, tmp_path):
         assert self._line(tmp_path, CONFIRMED, "A1")["approval_id"] == "A1"

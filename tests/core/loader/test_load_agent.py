@@ -24,9 +24,9 @@ def make_agent(root, agent_md=AGENT_MD, tool_json='{"mcpServers": {}}'):
     folder = root / "agents" / "viernes"
     (folder / "tool").mkdir(parents=True)
     if agent_md is not None:
-        (folder / "agent.md").write_text(agent_md)
+        (folder / "agent.md").write_text(agent_md, encoding="utf-8")
     if tool_json is not None:
-        (folder / "tool" / "tool.json").write_text(tool_json)
+        (folder / "tool" / "tool.json").write_text(tool_json, encoding="utf-8")
 
 
 def test_bundled_viernes_loads_with_default_config():
@@ -104,7 +104,7 @@ Prompt.
 def make_guard(root, with_tool_folder):
     folder = root / "agents" / "edith"
     folder.mkdir(parents=True)
-    (folder / "agent.md").write_text(GUARD_MD)
+    (folder / "agent.md").write_text(GUARD_MD, encoding="utf-8")
     if with_tool_folder:
         (folder / "tool").mkdir()
 

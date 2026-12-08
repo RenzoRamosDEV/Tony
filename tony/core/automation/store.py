@@ -18,6 +18,7 @@ from tony.core.automation.routine import (
 )
 from tony.core.config.placeholders import SecretMasker
 from tony.core.logging.task_log import Clock, utc_now
+from tony.core.platform import IS_WINDOWS
 
 ROUTINES_FILE = "memory/routines.sqlite"
 BUSY_TIMEOUT_S = 2.0
@@ -82,7 +83,8 @@ def local_zone_name(
     *,
     read_link: Callable[[], str | None] | None = None,
 ) -> str:
-    """The system IANA zone: a valid `TZ`, else the `/etc/localtime` link target, else UTC."""
+    """The system IANA zone: a valid `TZ`, else the system setting (the `/etc/localtime` link
+    target, or the Windows zone mapped to IANA), else UTC."""
     environ = os.environ if environ is None else environ
     candidate = environ.get("TZ", "")
     if candidate and _is_zone(candidate):
@@ -104,10 +106,25 @@ def _is_zone(name: str) -> bool:
 
 
 def _localtime_target() -> str | None:
+    if IS_WINDOWS:
+        return _windows_zone_target()
     try:
         return os.readlink("/etc/localtime")
     except OSError:
         return None
+
+
+def _windows_zone_target(
+    zone_name: Callable[[], str | None] | None = None,
+) -> str | None:
+    """The Windows time zone as a `zoneinfo/<IANA name>` target, like the POSIX link."""
+    try:
+        if zone_name is None:
+            from tzlocal import get_localzone_name as zone_name
+        name = zone_name()
+    except Exception:
+        return None
+    return f"{_ZONEINFO_MARKER}{name}" if name else None
 
 
 class RoutineStore:

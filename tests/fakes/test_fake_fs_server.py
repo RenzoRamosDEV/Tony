@@ -35,8 +35,8 @@ async def test_lists_the_fake_tools(tmp_path):
 
 
 async def test_lists_and_reads_files_under_root(tmp_path):
-    (tmp_path / "a.md").write_text("hola")
-    (tmp_path / "b.md").write_text("adios")
+    (tmp_path / "a.md").write_text("hola", encoding="utf-8")
+    (tmp_path / "b.md").write_text("adios", encoding="utf-8")
 
     async with session_for(tmp_path) as session:
         listing = await session.call_tool("list_directory", {"path": "."})
@@ -49,7 +49,7 @@ async def test_lists_and_reads_files_under_root(tmp_path):
 async def test_rejects_path_escape(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
-    (tmp_path / "secret.md").write_text("nope")
+    (tmp_path / "secret.md").write_text("nope", encoding="utf-8")
 
     async with session_for(root) as session:
         result = await session.call_tool("read_file", {"path": "../secret.md"})
@@ -75,7 +75,7 @@ async def test_echo_env_returns_variable_value(tmp_path):
 async def test_writes_and_deletes_files_under_root(tmp_path):
     async with session_for(tmp_path) as session:
         written = await session.call_tool("write_file", {"path": "n.md", "content": "hola"})
-        content = (tmp_path / "n.md").read_text()
+        content = (tmp_path / "n.md").read_text(encoding="utf-8")
         deleted = await session.call_tool("delete_file", {"path": "n.md"})
 
     assert (text_of(written), content) == ("written n.md", "hola")
@@ -86,7 +86,7 @@ async def test_writes_and_deletes_files_under_root(tmp_path):
 async def test_write_and_delete_reject_path_escape(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
-    (tmp_path / "keep.md").write_text("x")
+    (tmp_path / "keep.md").write_text("x", encoding="utf-8")
 
     async with session_for(root) as session:
         written = await session.call_tool("write_file", {"path": "../evil.md", "content": "x"})

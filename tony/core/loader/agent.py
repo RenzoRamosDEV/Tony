@@ -32,7 +32,7 @@ def load_agent(
     if not (root / agent_file).is_file():
         raise DefinitionError(agent_file, None, f"missing file {agent_file}")
     spec = parse_agent(
-        (root / agent_file).read_text(),
+        (root / agent_file).read_text(encoding="utf-8"),
         folder=key.rsplit("/", 1)[-1],
         file=agent_file,
         models=config.models,

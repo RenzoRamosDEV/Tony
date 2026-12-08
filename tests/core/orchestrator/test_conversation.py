@@ -71,7 +71,7 @@ def types(published):
 
 def write_prefs(home, text):
     (home / "memory").mkdir(exist_ok=True)
-    (home / PREFERENCES_FILE).write_text(text)
+    (home / PREFERENCES_FILE).write_text(text, encoding="utf-8")
 
 
 async def test_streamed_reply_publishes_tokens_then_the_turn_result(home):
@@ -107,7 +107,7 @@ async def test_bundled_jarvis_is_offered_exactly_the_control_tools(home):
 
 async def test_system_prompt_appends_masked_preferences_read_every_turn(home):
     (home / "config").mkdir()
-    (home / "config" / ".env").write_text("SECRET_WORD=s3cr3t\n")
+    (home / "config" / ".env").write_text("SECRET_WORD=s3cr3t\n", encoding="utf-8")
     chat = FakeChatEngine()
     conversation, *_ = make(home, chat)
     body = conversation.front.spec.system_prompt
@@ -216,7 +216,7 @@ async def test_one_message_mode_prefix(home, text, sent, mode):
     assert chat.prompts[0].endswith(f"<mensaje>\n{sent}\n</mensaje>")
     assert published[-1]["reply_mode"] == mode
     assert history.recent("c1")[0].content == sent
-    assert (home / PREFERENCES_FILE).read_text() == "reply_mode: voice\n"
+    assert (home / PREFERENCES_FILE).read_text(encoding="utf-8") == "reply_mode: voice\n"
 
 
 async def test_mode_falls_back_to_the_config(home):
@@ -288,7 +288,10 @@ async def test_viernes_as_front_gets_control_and_own_tools_judged(tmp_path):
     assert set(CONTROL) <= set(chat.offered[0])
     assert "filesystem.read_file" in chat.offered[0]
     assert chat.replies[0].text == "# Nota A\nComprar pan."
-    [line] = [json.loads(raw) for raw in (home / "logs" / "audit.jsonl").read_text().splitlines()]
+    [line] = [
+        json.loads(raw)
+        for raw in (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert (line["agent"], line["tool"], line["verdict"]) == (
         "viernes",
         "filesystem.read_file",

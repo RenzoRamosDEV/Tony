@@ -30,12 +30,12 @@ def test_equal_entries_store_a_valid_lock(tmp_path, pin):
 
 def test_mismatch_fails_and_keeps_the_previous_lock(tmp_path):
     PinStore(tmp_path).set("7777")
-    before = (tmp_path / LOCK_FILE).read_text()
+    before = (tmp_path / LOCK_FILE).read_text(encoding="utf-8")
 
     result, _ = invoke(tmp_path, "4821", "4822")
 
     assert result.exit_code != 0
-    assert (tmp_path / LOCK_FILE).read_text() == before
+    assert (tmp_path / LOCK_FILE).read_text(encoding="utf-8") == before
     assert "4821" not in result.output and "4822" not in result.output
 
 

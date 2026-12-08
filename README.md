@@ -645,6 +645,33 @@ uv sync --extra voice --extra desktop
 
 Tony usa como raíz el directorio de `TONY_HOME` o, si no existe, el directorio actual.
 
+### Windows
+
+Tony funciona de forma nativa en Windows 10/11 (x64) desde el código fuente, con los mismos
+comandos. Requisitos: Python 3.12, [uv](https://docs.astral.sh/uv/) y Node.js ≥ 20. Para la música
+hacen falta `mpv` y `yt-dlp` en el `PATH`, por ejemplo con `winget install mpv yt-dlp.yt-dlp` o
+con `scoop install mpv yt-dlp`.
+
+```powershell
+uv sync --extra voice --extra desktop
+$env:TONY_HOME = "$HOME\Tony"   # opcional: raíz de Tony
+uv run tony doctor
+uv run tony
+```
+
+Diferencias con Linux:
+
+- El canal de instancia única y el control de `mpv` usan *named pipes* por usuario
+  (`tony-desktop-<usuario>` y `\\.\pipe\tony-mpv-<usuario>`) en lugar de sockets Unix.
+- `${HOME}` en `tool.json` vale la carpeta de tu perfil (`C:\Users\<usuario>`) si `HOME` no está
+  definida ni en el entorno ni en `config/.env`.
+- El atajo global (`desktop.hotkey`) se registra siempre: no depende de X11.
+- Los dispositivos de audio se listan desde la API de audio por defecto del sistema (sin
+  PipeWire).
+- Los ficheros que en Linux se guardan solo para su dueño (permisos `0600`/`0700`: copias para
+  deshacer, política, cerrojo del PIN) no reciben esos permisos en Windows; quedan protegidos por
+  los permisos de la carpeta de tu perfil, así que mantén `TONY_HOME` dentro de ella.
+
 ## Uso rápido
 
 ```bash
@@ -1058,11 +1085,12 @@ sin él la app funciona igual y lo indica en el chat cuando haría falta.
 - **`tony --focus`**: muestra, restaura y enfoca la ventana y empieza a escuchar (si no hay
   ninguna abierta, abre la app y escucha en cuanto la voz esté `ready`; si la voz no está
   disponible lo dice en el chat). `--focus` no se combina con subcomandos.
-- **Atajo global en X11** (`desktop.hotkey`, `Super+J` por defecto): hace lo mismo que
+- **Atajo global en X11 y Windows** (`desktop.hotkey`, `Super+J` por defecto): hace lo mismo que
   `tony --focus`. Sintaxis: modificadores `Super` (o `Meta`/`Win`), `Ctrl`, `Alt`, `Shift` unidos
   con `+` y una tecla (letra, dígito, `F1`–`F12`, `Space`, `Enter`, `Tab` o `Esc`), sin distinguir
   mayúsculas: `Ctrl+Alt+Space`, `Super+F2`. Un atajo inválido se muestra como error nombrando
-  `desktop.hotkey` y la app sigue funcionando. Solo se registra con `XDG_SESSION_TYPE=x11`.
+  `desktop.hotkey` y la app sigue funcionando. En Linux solo se registra con
+  `XDG_SESSION_TYPE=x11`; en Windows siempre.
 - **Wayland**: no hay atajos globales para aplicaciones (ver [Atajos en
   Wayland](#atajos-en-wayland)).
 - **Notificaciones**: si Edith espera una confirmación con la ventana oculta o minimizada, se

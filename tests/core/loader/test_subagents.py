@@ -27,8 +27,10 @@ def agent_md(name, role="worker", description="Resume textos largos"):
 def make_subagent(root, name, md=None, tools=None):
     folder = root / BASE / name
     (folder / "tool").mkdir(parents=True)
-    (folder / "agent.md").write_text(md if md is not None else agent_md(name))
-    (folder / "tool" / "tool.json").write_text(json.dumps(tools or {"mcpServers": {}}))
+    (folder / "agent.md").write_text(md if md is not None else agent_md(name), encoding="utf-8")
+    (folder / "tool" / "tool.json").write_text(
+        json.dumps(tools or {"mcpServers": {}}), encoding="utf-8"
+    )
 
 
 def load(root, name):
@@ -90,7 +92,7 @@ def test_listing_sorted_and_skips_invalid(tmp_path):
     make_subagent(tmp_path, "roto", md="sin frontmatter")
     make_subagent(tmp_path, "frente", md=agent_md("frente", role="front"))
     make_subagent(tmp_path, "mudo", md=agent_md("mudo", description=None))
-    (tmp_path / BASE / "suelto.md").write_text(agent_md("suelto"))
+    (tmp_path / BASE / "suelto.md").write_text(agent_md("suelto"), encoding="utf-8")
 
     assert list_subagents(tmp_path, "viernes", TonyConfig()) == [
         ("resumidor", "Resume textos largos"),

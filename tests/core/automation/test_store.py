@@ -225,3 +225,19 @@ def test_file_location(store, tmp_path):
 )
 def test_local_zone_name(environ, link, expected):
     assert local_zone_name(environ, read_link=lambda: link) == expected
+
+
+def test_windows_zone_becomes_a_zoneinfo_target():
+    from tony.core.automation.store import _windows_zone_target
+
+    assert _windows_zone_target(lambda: "Europe/Madrid") == "zoneinfo/Europe/Madrid"
+
+
+def test_windows_zone_failure_gives_no_target():
+    from tony.core.automation.store import _windows_zone_target
+
+    def broken():
+        raise LookupError("unknown Windows zone")
+
+    assert _windows_zone_target(broken) is None
+    assert _windows_zone_target(lambda: None) is None

@@ -38,8 +38,8 @@ async def test_real_watcher_yields_written_tool_json_and_stops(tmp_path):
 
     task = asyncio.create_task(consume())
     await asyncio.sleep(0.2)
-    (tool / "tool.json.lock").write_text("")
-    (tool / "tool.json").write_text("{}")
+    (tool / "tool.json.lock").write_text("", encoding="utf-8")
+    (tool / "tool.json").write_text("{}", encoding="utf-8")
     async with asyncio.timeout(5):
         await task
 

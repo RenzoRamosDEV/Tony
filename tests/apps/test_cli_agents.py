@@ -33,7 +33,10 @@ def test_lists_the_three_slots(tmp_path):
 def test_invalid_agent_fails_naming_file_and_field(tmp_path):
     home = bundled_home(tmp_path)
     agent_md = home / "agents" / "jarvis" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: front", "role: helper"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: front", "role: helper"),
+        encoding="utf-8",
+    )
 
     result = invoke(home)
 

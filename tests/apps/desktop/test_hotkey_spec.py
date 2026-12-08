@@ -50,7 +50,7 @@ def test_invalid_hotkeys_name_the_setting(spec):
     assert HOTKEY_FIELD in str(raised.value)
 
 
-def register(hotkey="Super+J", session="x11"):
+def register(hotkey="Super+J", session="x11", windows=False):
     activations, reports = [], []
     hotkeys = register_hotkey(
         hotkey,
@@ -58,12 +58,20 @@ def register(hotkey="Super+J", session="x11"):
         lambda: activations.append(1),
         FakeHotkeys,
         lambda source, message: reports.append((source, message)),
+        windows=windows,
     )
     return hotkeys, activations, reports
 
 
 def test_registered_and_started_on_x11():
     hotkeys, activations, reports = register()
+    assert hotkeys.started and list(hotkeys.mapping) == ["<cmd>+j"]
+    hotkeys.press("<cmd>+j")
+    assert activations == [1] and reports == []
+
+
+def test_registered_on_windows_without_a_session_type():
+    hotkeys, activations, reports = register(session=None, windows=True)
     assert hotkeys.started and list(hotkeys.mapping) == ["<cmd>+j"]
     hotkeys.press("<cmd>+j")
     assert activations == [1] and reports == []
@@ -95,6 +103,7 @@ def test_a_failing_backend_is_reported():
             lambda: None,
             broken,
             lambda s, m: reports.append((s, m)),
+            windows=False,
         )
         is None
     )

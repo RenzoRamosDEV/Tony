@@ -8,7 +8,9 @@ from tony.core.orchestrator.ports import ToolReply
 def write_skill(root, base, name, body):
     folder = root / base / "skills" / name
     folder.mkdir(parents=True)
-    (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: d\n---\n{body}\n")
+    (folder / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: d\n---\n{body}\n", encoding="utf-8"
+    )
 
 
 def bound(root, agent="viernes"):

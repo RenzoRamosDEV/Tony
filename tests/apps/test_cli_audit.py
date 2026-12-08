@@ -30,7 +30,7 @@ def line(ts, verdict="allow", rule="r/allow", user_decision=None, tool="filesyst
 def write_audit(home, *lines):
     (home / "logs").mkdir(parents=True, exist_ok=True)
     text = "".join(item if isinstance(item, str) else json.dumps(item) + "\n" for item in lines)
-    (home / "logs" / "audit.jsonl").write_text(text)
+    (home / "logs" / "audit.jsonl").write_text(text, encoding="utf-8")
 
 
 def audit(home, *args):

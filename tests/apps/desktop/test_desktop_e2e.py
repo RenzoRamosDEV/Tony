@@ -40,7 +40,7 @@ def test_mcp_down_at_start_reaches_the_page_and_delegation_still_works(qtbot, tm
 
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "index.html").write_text("<!doctype html>")
+    (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
     window, core = open_desktop(home, factory, view_factory=FakeWebView, dist=dist)
     qtbot.addWidget(window)
     page = []

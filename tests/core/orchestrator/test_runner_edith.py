@@ -40,12 +40,16 @@ async def run(home, steps, confirmer=None):
 
 def audit(home):
     path = home / "logs" / "audit.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return (
+        [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        if path.exists()
+        else []
+    )
 
 
 def events(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_write_inside_notes_is_allowed_and_audited_once(tmp_path):
@@ -56,7 +60,7 @@ async def test_write_inside_notes_is_allowed_and_audited_once(tmp_path):
     )
 
     assert result.errores == []
-    assert (notes / "b.md").read_text() == "hola"
+    assert (notes / "b.md").read_text(encoding="utf-8") == "hola"
     [line] = audit(home)
     assert (line["verdict"], line["rule"], line["user_decision"]) == (
         "allow",
@@ -77,7 +81,7 @@ async def test_confirmed_delete_runs(tmp_path):
     assert engine.replies[0].text == f"deleted {notes}/a.md"
     assert not (notes / "a.md").exists()
     assert confirmer.questions == [
-        f'Acción: filesystem.delete_file {{"path": "{notes}/a.md"}}. '
+        f"Acción: filesystem.delete_file {json.dumps({'path': f'{notes}/a.md'})}. "
         f"Regla: {DELETE_RULE}. ¿Autoriza?"
     ]
     assert audit(home)[0]["user_decision"] == "allow"

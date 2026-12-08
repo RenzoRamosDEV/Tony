@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from tests.platforms import posix_only
 from tony.core.memory.undo import MAX_PREIMAGE_BYTES, UndoStore, UndoUnavailableError
 
 CALL = "6f1c2a3e-1111-4222-8333-444455556666"
@@ -21,14 +22,17 @@ def test_keeps_previous_bytes_and_path_sidecar(tmp_path):
     store.keep(CALL, WRITE, args_for(target))
 
     assert (tmp_path / "root" / "memory" / "undo" / CALL).read_bytes() == b"antes 0123"
-    sidecar = json.loads((tmp_path / "root" / "memory" / "undo" / f"{CALL}.json").read_text())
+    sidecar = json.loads(
+        (tmp_path / "root" / "memory" / "undo" / f"{CALL}.json").read_text(encoding="utf-8")
+    )
     assert sidecar == {"path": str(target)}
     assert store.is_undoable(CALL)
 
 
+@posix_only  # Windows has no owner-only mode bits: the profile folder's ACL applies
 def test_files_are_private(tmp_path):
     target = tmp_path / "a.md"
-    target.write_text("x")
+    target.write_text("x", encoding="utf-8")
     store = UndoStore(tmp_path / "root")
 
     store.keep(CALL, WRITE, args_for(target))
@@ -72,7 +76,7 @@ def test_non_utf8_file_stores_nothing(tmp_path):
 
 def test_other_tools_store_nothing(tmp_path):
     target = tmp_path / "a.md"
-    target.write_text("x")
+    target.write_text("x", encoding="utf-8")
     store = UndoStore(tmp_path / "root")
 
     store.keep(CALL, "filesystem.delete_file", args_for(target))
@@ -83,7 +87,7 @@ def test_other_tools_store_nothing(tmp_path):
 
 def test_expands_user_in_path(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    (tmp_path / "n.md").write_text("hola")
+    (tmp_path / "n.md").write_text("hola", encoding="utf-8")
     store = UndoStore(tmp_path / "root")
 
     store.keep(CALL, WRITE, {"path": "~/n.md", "content": "z"})
@@ -120,7 +124,7 @@ def test_load_of_unknown_call_raises(tmp_path):
 
 def test_keep_ignores_ids_that_are_not_uuids(tmp_path):
     target = tmp_path / "a.md"
-    target.write_text("x")
+    target.write_text("x", encoding="utf-8")
     store = UndoStore(tmp_path / "root")
 
     store.keep("../escape", WRITE, args_for(target))

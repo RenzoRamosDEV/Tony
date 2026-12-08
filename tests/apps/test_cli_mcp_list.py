@@ -75,7 +75,7 @@ def test_all_agents_and_subagents_in_path_order(tmp_path):
 
 def test_invalid_tool_json_reported_and_others_listed(tmp_path):
     home, _ = make_tony_home(tmp_path)
-    (home / "agents/jarvis/tool/tool.json").write_text("roto")
+    (home / "agents/jarvis/tool/tool.json").write_text("roto", encoding="utf-8")
 
     result = mcp_list(home)
 
@@ -89,7 +89,7 @@ def test_secret_in_failure_reason_is_masked(tmp_path):
         tmp_path, extra_servers={"roto": {"command": "/nonexistent/${API_KEY}"}}
     )
     (home / "config").mkdir(exist_ok=True)
-    (home / "config" / ".env").write_text("API_KEY=abc123\n")
+    (home / "config" / ".env").write_text("API_KEY=abc123\n", encoding="utf-8")
 
     result = mcp_list(home, "--agent", "viernes")
 
@@ -117,7 +117,9 @@ def test_natives_are_not_listed_and_environ_resolves_placeholders(tmp_path, monk
     home, notes = make_tony_home(tmp_path)
     tool_json = home / "agents/viernes/tool/tool.json"
     servers = {"notas": fake_fs_entry("${NOTES_DIR}")}
-    tool_json.write_text(json.dumps({"mcpServers": servers, "native": ["read_skill"]}))
+    tool_json.write_text(
+        json.dumps({"mcpServers": servers, "native": ["read_skill"]}), encoding="utf-8"
+    )
     monkeypatch.setenv("NOTES_DIR", str(notes))
 
     result = CliRunner().invoke(

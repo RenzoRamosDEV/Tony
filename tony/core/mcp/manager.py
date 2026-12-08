@@ -170,7 +170,7 @@ class McpManager:
             return await self._attempt(name, declared, stack)
         except Exception as error:
             await stack.aclose()
-            self._mark_down(name, _describe(error, self.connect_timeout))
+            self._mark_down(name, _describe(error, self.connect_timeout, declared.command))
             if self.retry_delays:
                 settled = asyncio.Event()
                 self._settled.append(settled)
@@ -216,7 +216,7 @@ class McpManager:
                 tools = await self._attempt(name, declared, stack)
             except Exception as error:
                 await stack.aclose()
-                reason = self._masker.mask(_describe(error, self.connect_timeout))
+                reason = self._masker.mask(_describe(error, self.connect_timeout, declared.command))
                 if self.status[name].reason != reason:
                     self._mark_down(name, reason)
                 continue
@@ -272,12 +272,16 @@ class McpManager:
         print(f"tony: {message}", file=sys.stderr)
 
 
-def _describe(error: BaseException, timeout: float) -> str:
+def _describe(error: BaseException, timeout: float, command: str | None = None) -> str:
     while isinstance(error, BaseExceptionGroup) and error.exceptions:
         error = error.exceptions[0]
     if isinstance(error, TimeoutError):
         return f"connect timeout after {timeout:g} s"
-    return str(error) or type(error).__name__
+    text = str(error) or type(error).__name__
+    # Windows reports a missing executable without naming it; POSIX names it itself.
+    if isinstance(error, FileNotFoundError) and error.filename is None and command:
+        text = f"{text}: '{command}'"
+    return text
 
 
 def _to_reply(result: CallToolResult) -> ToolReply:
