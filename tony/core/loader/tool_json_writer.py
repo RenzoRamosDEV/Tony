@@ -1,4 +1,3 @@
-import fcntl
 import json
 import os
 import time
@@ -10,6 +9,7 @@ from typing import Any
 from tony.core.config.errors import DefinitionError
 from tony.core.loader.agent_md import split_frontmatter
 from tony.core.loader.tool_json import agent_folder, parse_json, parse_tool_spec, tool_file
+from tony.core.platform import try_lock_file, unlock_file
 
 GUARD_ROLE = "guard"
 LOCK_SUFFIX = ".lock"
@@ -58,7 +58,7 @@ def _is_guard(root: Path, folder: str) -> bool:
     if not agent_md.is_file():
         return False
     try:
-        frontmatter, _ = split_frontmatter(agent_md.read_text(), str(agent_md))
+        frontmatter, _ = split_frontmatter(agent_md.read_text(encoding="utf-8"), str(agent_md))
     except DefinitionError:
         return False
     return frontmatter.get("role") == GUARD_ROLE
@@ -66,29 +66,25 @@ def _is_guard(root: Path, folder: str) -> bool:
 
 @contextmanager
 def _locked(root: Path, lock_file: str, timeout: float, poll: float) -> Iterator[None]:
-    # flock is released by the kernel when the process dies, so no stale lock survives.
+    # The OS releases the lock when the process dies, so no stale lock survives.
     with open(root / lock_file, "a") as handle:
         deadline = time.monotonic() + timeout
-        while True:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    raise DefinitionError(
-                        lock_file, None, f"could not lock {lock_file} within {timeout:g} s"
-                    ) from None
-                time.sleep(poll)
+        while not try_lock_file(handle):
+            if time.monotonic() >= deadline:
+                raise DefinitionError(
+                    lock_file, None, f"could not lock {lock_file} within {timeout:g} s"
+                )
+            time.sleep(poll)
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            unlock_file(handle)
 
 
 def _replace(path: Path, text: str) -> None:
     temp = path.with_name(f"{path.name}{TEMP_SUFFIX}")
     try:
-        with open(temp, "w", encoding="utf-8") as handle:
+        with open(temp, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
