@@ -251,7 +251,7 @@ class McpManager:
             command = stdio_command(server.command)
             if server.isolation is None:
                 params = StdioServerParameters(
-                    command=command, args=server.args, env=server.env or None
+                    command=command, args=server.args, env=server.env or None, cwd=server.cwd
                 )
             else:
                 host = os.environ if self._host_environ is None else self._host_environ

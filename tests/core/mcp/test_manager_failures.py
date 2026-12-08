@@ -39,8 +39,14 @@ def manager_for(tmp_path, broken, sink, variables=None, timeout=10.0):
             "MISSING_VAR",
         ),
         (HANGING, {}, 3.0, "timeout"),
+        (
+            {"command": sys.executable, "args": ["-c", ""], "cwd": "${MISSING_CWD}/x"},
+            {},
+            10.0,
+            "MISSING_CWD",
+        ),
     ],
-    ids=["missing-command", "undefined-variable", "hang"],
+    ids=["missing-command", "undefined-variable", "hang", "undefined-cwd-variable"],
 )
 async def test_failed_server_is_isolated(tmp_path, capsys, broken, variables, timeout, reason_part):
     sink = ListEventSink()
@@ -141,3 +147,21 @@ def test_a_missing_command_the_os_already_names_is_left_alone():
     posix_style = FileNotFoundError(2, "No such file or directory", "/x/cmd")
 
     assert _describe(posix_style, 2.5, "/x/cmd") == str(posix_style)
+
+
+async def test_missing_cwd_marks_only_that_server_down(tmp_path, capsys):
+    sink = ListEventSink()
+    broken = fake_fs_entry(str(tmp_path), cwd=str(tmp_path / "does-not-exist"))
+
+    async with manager_for(tmp_path, broken, sink) as manager:
+        ids = {tool.id for tool in manager.tools}
+        status = manager.status
+        reply = await manager.call("filesystem.current_directory", {})
+
+    assert status["broken"].up is False
+    assert status["broken"].reason
+    assert status["filesystem"].up is True
+    assert reply.text
+    assert not any(tool_id.startswith("broken.") for tool_id in ids)
+    [event] = sink.events
+    assert "broken" in event["message"]

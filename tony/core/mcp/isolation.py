@@ -49,4 +49,5 @@ def isolated_parameters(
         command=sys.executable,
         args=["-I", isolated_exec.__file__, command, *server.args],
         env={isolated_exec.ENV_VARIABLE: environment},
+        cwd=server.cwd,
     )

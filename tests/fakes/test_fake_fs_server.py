@@ -29,6 +29,7 @@ async def test_lists_the_fake_tools(tmp_path):
         "read_file",
         "sleep",
         "echo_env",
+        "current_directory",
         "write_file",
         "delete_file",
     }
