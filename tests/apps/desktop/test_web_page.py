@@ -36,7 +36,7 @@ def evaluate(qtbot, view, script):
     return results[0]
 
 
-def test_the_built_page_loads_from_file_and_focuses_deny(qtbot, tmp_path, monkeypatch):
+def test_the_built_chat_page_loads_from_file_and_focuses_deny(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(desktop_app, "PageBridge", ReadyBridge)
     ReadyBridge.readies = 0
     runtimes = []
@@ -55,10 +55,16 @@ def test_the_built_page_loads_from_file_and_focuses_deny(qtbot, tmp_path, monkey
             lambda: evaluate(qtbot, view, "document.activeElement?.textContent") == "Denegar",
             timeout=5000,
         )
-        assert evaluate(qtbot, view, "!!document.querySelector('.stage')") is True
-        assert evaluate(qtbot, view, "document.querySelector('.stage').dataset.orbState") == (
-            "confirming"
+        assert evaluate(qtbot, view, "!!document.querySelector('section[aria-label=\"Chat\"]')")
+        assert (
+            evaluate(
+                qtbot,
+                view,
+                "document.querySelector('input[role=\"switch\"]')?.parentElement.textContent",
+            )
+            == "Tony me habla"
         )
+        assert evaluate(qtbot, view, "!!document.querySelector('.stage')") is False
     finally:
         window.close()
         shiboken6.delete(window)

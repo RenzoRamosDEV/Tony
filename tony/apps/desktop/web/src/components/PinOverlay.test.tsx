@@ -118,13 +118,11 @@ describe("PinOverlay", () => {
     expect(sent).toEqual([]);
   });
 
-  it.each(["Desbloquear", "Cancelar"])("styles %s as a HUD button like the rest of the app", (name) => {
+  it("styles «Desbloquear» as the primary action and «Cancelar» as secondary", () => {
     show(auth("start"));
 
-    const button = screen.getByRole("button", { name });
-
-    expect(button).toHaveClass("holo-frame", "holo");
-    expect(button).not.toHaveClass("secondary");
+    expect(screen.getByRole("button", { name: "Desbloquear" })).not.toHaveClass("secondary");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveClass("secondary");
   });
 
   it("offers an unlock control while locked that reopens the overlay", () => {

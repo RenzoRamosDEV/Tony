@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { AuditRow, CoreEvent, ToolCallEvent } from "../bridge/types";
-import { initialState, micView, reduce, type UiAction, type UiState, visibleAudit } from "./reducer";
+import type { CoreEvent, ToolCallEvent } from "../bridge/types";
+import { initialState, micView, reduce, type UiAction, type UiState } from "./reducer";
 
 const TS = "2026-11-01T10:00:00+00:00";
 const NOW = 1_000_000;
@@ -20,9 +20,6 @@ const turnStarted = (writes: boolean): CoreEvent => ({
 const turnResult = (text: string): CoreEvent => ({
   type: "result", ts: TS, scope: "turn", agent: "jarvis", text, reply_mode: "auto",
 });
-const taskStarted = (taskId = "t1", agent = "viernes"): CoreEvent => ({
-  type: "task_started", ts: TS, task_id: taskId, agent, objetivo: "leer notas",
-});
 const toolCall = (taskId = "t1", over: Partial<ToolCallEvent> = {}): ToolCallEvent => ({
   type: "tool_call", ts: TS, task_id: taskId, agent: "viernes", tool: "filesystem.read_file",
   args_preview: "{}", verdict: "allow", rule: "r/allow", user_decision: null, ...over,
@@ -40,23 +37,6 @@ const auth = (state: "locked" | "unlocked", reason: string, retry = 0): CoreEven
 const voice = (state: string, reason: string | null = null): CoreEvent =>
   ({ type: "voice_state", ts: TS, state, reason }) as CoreEvent;
 const error = (source: string, message = "fallo"): CoreEvent => ({ type: "error", ts: TS, source, message });
-
-describe("audio devices", () => {
-  it("audio_devices event updates the audioDevices slice", () => {
-    const state = reduce(initialState(), {
-      kind: "event",
-      now: Date.now(),
-      event: {
-        type: "audio_devices", ts: "",
-        input: [{ name: "Mic A", is_default: true }], output: [],
-        selected_input: "Mic A", selected_output: null,
-        input_fallback_warning: null, output_fallback_warning: null,
-      },
-    });
-    expect(state.audioDevices.selectedInput).toBe("Mic A");
-    expect(state.audioDevices.input).toEqual([{ name: "Mic A", is_default: true }]);
-  });
-});
 
 describe("chat", () => {
   it("streams tokens into one bubble per agent with its label and colour", () => {
@@ -161,102 +141,6 @@ describe("microphone", () => {
   });
 });
 
-describe("activity", () => {
-  it("lists a started task as running", () => {
-    const [task] = apply(taskStarted()).tasks;
-
-    expect([task?.label, task?.summary]).toEqual(["viernes: leer notas", "en curso"]);
-  });
-
-  it("adds tool calls with verdict and user decision", () => {
-    const state = apply(
-      taskStarted(),
-      toolCall("t1"),
-      toolCall("t1", { tool: "filesystem.delete_file", verdict: "confirm", user_decision: "allow" }),
-    );
-
-    expect(state.tasks[0]?.calls.map((c) => c.label)).toEqual([
-      "filesystem.read_file — allow",
-      "filesystem.delete_file — confirm (allow)",
-    ]);
-  });
-
-  it("groups subagent calls under <agent>/<subagent>", () => {
-    const state = apply(
-      taskStarted(),
-      toolCall("t1", { agent: "viernes/lector" }),
-      toolCall("t1", { agent: "viernes/lector", tool: "b" }),
-      toolCall("t1", { agent: "viernes/otro", tool: "c" }),
-    );
-    const task = state.tasks[0];
-
-    expect(task?.calls).toEqual([]);
-    expect(task?.subagents.map((s) => [s.name, s.calls.map((c) => c.tool)])).toEqual([
-      ["lector", ["filesystem.read_file", "b"]],
-      ["otro", ["c"]],
-    ]);
-  });
-
-  it("ignores tool calls of unknown tasks", () => {
-    expect(apply(toolCall("nope")).tasks).toEqual([]);
-  });
-
-  it("summarises a finished task with tokens and elapsed seconds", () => {
-    expect(apply(taskStarted(), taskResult()).tasks[0]?.summary).toBe("ok · 120 tokens · 1.5 s");
-  });
-
-  it("shows MCP servers, red when down", () => {
-    const state = apply(
-      { type: "mcp_status", ts: TS, agent: "viernes", server: "filesystem", up: true, reason: null },
-      { type: "mcp_status", ts: TS, agent: "viernes", server: "shell", up: false, reason: "no arranca" },
-      { type: "mcp_status", ts: TS, agent: "viernes", server: "filesystem", up: false, reason: "caído" },
-    );
-
-    expect(state.servers.map((s) => [s.label, s.down])).toEqual([
-      ["Viernes - File System - MCP", true],
-      ["Viernes - Shell - MCP", true],
-    ]);
-  });
-
-  it("a server back up is not red", () => {
-    const state = apply({ type: "mcp_status", ts: TS, agent: "a", server: "s", up: true, reason: null });
-
-    expect(state.servers.map((s) => [s.label, s.down])).toEqual([["A - S - MCP", false]]);
-  });
-});
-
-describe("Edith audit", () => {
-  const rows: AuditRow[] = [
-    { time: "09:00:00", agent: "viernes", tool: "a", verdict: "allow", rule: "r", user_decision: null },
-    { time: "09:00:01", agent: "viernes", tool: "b", verdict: "deny", rule: "r", user_decision: null },
-    { time: "09:00:02", agent: "viernes", tool: "c", verdict: "confirm", rule: "r", user_decision: "allow" },
-  ];
-
-  it("loads today's rows", () => {
-    expect(apply({ kind: "audit_loaded", rows }).audit).toEqual(rows);
-  });
-
-  it("appends a row for each tool call at its local time", () => {
-    const ts = new Date(2026, 10, 1, 11, 5, 7).toISOString();
-    const state = apply(toolCall("t9", { ts, verdict: "deny", rule: "r/deny" }));
-
-    expect(state.audit).toEqual([
-      { time: "11:05:07", agent: "viernes", tool: "filesystem.read_file", verdict: "deny", rule: "r/deny", user_decision: null },
-    ]);
-  });
-
-  it.each([
-    ["all", ["a", "b", "c"]],
-    ["allow", ["a"]],
-    ["confirm", ["c"]],
-    ["deny", ["b"]],
-  ] as const)("filter %s", (filter, tools) => {
-    const state = apply({ kind: "audit_loaded", rows }, { kind: "audit_filter", filter });
-
-    expect(visibleAudit(state).map((row) => row.tool)).toEqual(tools);
-  });
-});
-
 describe("confirmation", () => {
   it("is set by needs_confirmation", () => {
     expect(apply(confirmation()).confirmation?.task_id).toBe("t1");
@@ -324,44 +208,50 @@ describe("PIN view", () => {
   });
 });
 
-describe("thinking", () => {
-  it.each([
-    ["turn_started", turnStarted(true)],
-    ["task_started", taskStarted()],
-  ])("starts with %s", (_name, event) => {
-    expect(apply(event).thinking).toBe(true);
-  });
+describe("speak-only turn", () => {
+  it("still writes the full reply once", () => {
+    const state = apply(
+      { type: "reply_mode", ts: TS, mode: "both" },
+      turnStarted(false),
+      token("jarvis", "Buenas "),
+      token("jarvis", "tardes, señor."),
+      turnResult("Buenas tardes, señor."),
+    );
 
-  it("ends with the first token of a writing turn", () => {
-    expect(apply(turnStarted(true), token("jarvis", "x")).thinking).toBe(false);
-  });
-
-  it("continues through the tokens of a non-writing turn", () => {
-    expect(apply(turnStarted(false), token("jarvis", "x"), token("jarvis", "y")).thinking).toBe(true);
-  });
-
-  it.each([
-    ["the turn result", turnResult("x")],
-    ["a front error", error("front")],
-  ])("ends with %s", (_name, event) => {
-    expect(apply(turnStarted(false), event).thinking).toBe(false);
-  });
-
-  it("ends when speech output starts", () => {
-    expect(apply(turnStarted(false), { kind: "output_started" }).thinking).toBe(false);
-  });
-
-  it("is kept by other errors", () => {
-    expect(apply(turnStarted(false), error("listen")).thinking).toBe(true);
+    expect(state.messages.map((m) => [m.label, m.text])).toEqual([["Jarvis", "Buenas tardes, señor."]]);
   });
 });
 
-describe("other events", () => {
-  it("unknown event types and voice levels leave the state untouched", () => {
-    const before = initialState();
-    const unknown = { type: "telepathy", ts: TS } as unknown as CoreEvent;
+describe("state shape", () => {
+  it("holds only what the chat page shows", () => {
+    expect(Object.keys(initialState()).sort()).toEqual(
+      ["confirmation", "messages", "nextId", "pin", "replyMode", "voice", "writes"],
+    );
+  });
+});
 
-    expect(reduce(before, { kind: "event", event: unknown, now: NOW })).toBe(before);
-    expect(reduce(before, { kind: "event", event: { type: "voice_level", ts: TS, source: "input", level: 1 }, now: NOW })).toBe(before);
+describe("events the page does not show", () => {
+  const ignored: [string, CoreEvent][] = [
+    ["mcp_status", { type: "mcp_status", ts: TS, agent: "viernes", server: "shell", up: false, reason: "caído" }],
+    ["audio_devices", {
+      type: "audio_devices", ts: TS, input: [{ name: "Mic A", is_default: true }], output: [],
+      selected_input: "Mic A", selected_output: null, input_fallback_warning: null, output_fallback_warning: null,
+    }],
+    ["voice_level", { type: "voice_level", ts: TS, source: "input", level: 1 }],
+    ["task_started", { type: "task_started", ts: TS, task_id: "t1", agent: "viernes", objetivo: "leer notas" }],
+    ["token_alert", { type: "token_alert", ts: TS, task_id: "t1", total_tokens: 9000, limit: 8000 }],
+    ["future_event", { type: "future_event", ts: TS } as unknown as CoreEvent],
+  ];
+
+  it.each(ignored)("%s leaves the state unchanged", (_name, event) => {
+    const before = apply({ kind: "sent", text: "Hola" }, confirmation());
+
+    expect(reduce(before, { kind: "event", event, now: NOW })).toEqual(before);
+  });
+
+  it.each(ignored)("%s keeps the same state object so the chat does not re-render", (_name, event) => {
+    const before = apply({ kind: "sent", text: "Hola" });
+
+    expect(reduce(before, { kind: "event", event, now: NOW })).toBe(before);
   });
 });

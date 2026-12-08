@@ -19,7 +19,7 @@ export function ConfirmationCard({ confirmation, onAnswer, focusRequest }: Props
   }, [confirmation.task_id, focusRequest]);
 
   return (
-    <section className="confirmation hud-panel" aria-labelledby="confirmation-title">
+    <section className="confirmation card" aria-labelledby="confirmation-title">
       <h2 id="confirmation-title">Edith · confirmación</h2>
       <p>{confirmation.question}</p>
       <p>

@@ -60,3 +60,40 @@ def test_windows_section_covers_install_and_differences():
     assert "$env:TONY_HOME" in text
     assert "mpv" in text and "yt-dlp" in text
     assert "named pipes" in text and "X11" in text and "0600" in text
+
+
+@pytest.mark.parametrize(
+    "removed",
+    [
+        "Temas visuales",
+        "### Temas y orbe",
+        "## El orbe",
+        "Ajustes de audio y apariencia",
+        "Paneles Actividad y MCPs",
+        "`auto/voice/text/both` cambia el modo",
+    ],
+)
+def test_the_removed_page_elements_are_not_documented(removed):
+    assert removed not in README
+
+
+def test_desktop_section_documents_the_speech_toggle_rule():
+    text = section("App de escritorio")
+    assert "Tony me habla" in text
+    assert "`both` o `voice`" in text and "`text` o `auto`" in text
+
+
+@pytest.mark.parametrize("command", ["tony audit", "tony mcp list"])
+def test_desktop_section_points_to_the_terminal_views(command):
+    assert command in section("App de escritorio")
+
+
+def test_no_anchor_link_points_to_a_missing_heading():
+    def slug(heading: str) -> str:
+        text = re.sub(r"[`*]", "", heading.strip().lower())
+        text = re.sub(r"[^\w\- ]", "", text)
+        return text.replace(" ", "-")
+
+    anchors = {slug(h) for h in re.findall(r"^#+ (.+)$", README, re.M)}
+    links = set(re.findall(r"\]\(#([^)]+)\)", README))
+    assert links - anchors == set()

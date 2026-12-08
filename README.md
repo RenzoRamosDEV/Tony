@@ -64,7 +64,6 @@ determinista (YAML, sin modelo) que se evalúa antes de cada acción.
 | **Conversaciones** | Retoma, busca y borra conversaciones guardadas | [Conversaciones](#conversaciones-guardadas) |
 | **Doctor y política** | Diagnostica la instalación y explica, simula y revoca permisos | [Doctor y política](#diagnóstico-y-gestión-de-permisos) |
 | **Voz con métricas** | Latencia por etapa (p50/p95) para medir la voz sin adivinar | [Voz](#voz) |
-| **Temas visuales** | Holo Ámbar, Aurora e Instrumento, cada uno con su propio orbe | [Temas](#temas-y-orbe) |
 
 ---
 
@@ -103,10 +102,9 @@ flowchart LR
 
     subgraph UI["<b>INTERFAZ</b><br/>lo que ves"]
         direction TB
-        O1["Orbe"]
-        O2["Chat"]
-        O3["Actividad"]
-        O4["Ajustes"]
+        O1["Chat"]
+        O2["Micrófono"]
+        O3["Tony me habla"]
     end
 
     subgraph CORE["<b>NÚCLEO</b><br/>lo que piensa y actúa"]
@@ -132,9 +130,9 @@ flowchart LR
     classDef edith fill:#E0A100,stroke:#a97800,color:#1a1200
 
     subgraph UI["Interfaz: ventana nativa + React"]
-        ORB["Orbe y temas"]
         CHAT["Chat y tarjeta de confirmación"]
-        PANELS["Paneles Actividad y MCPs"]
+        MIC["Micrófono"]
+        SPEAK["Interruptor «Tony me habla»"]
     end
 
     subgraph CORE["Núcleo: hilo propio"]
@@ -489,55 +487,6 @@ flowchart LR
     A["Fin de tu voz"] --> B["Cierre de captura"] --> C["Transcripción<br/>inicio y fin"] --> D["Primer token<br/>de la respuesta"] --> E["Síntesis<br/>inicio y fin"] --> F["Empieza a sonar"]
 ```
 
-### Temas y orbe
-
-Desde el botón de ajustes de la app (**«Ajustes de audio y apariencia»**) eliges entre tres
-direcciones visuales. El cambio es inmediato, se guarda y cada tema trae su propio orbe:
-
-| Tema | Aspecto | Orbe |
-|---|---|---|
-| **Holo Ámbar** (por defecto) | HUD ámbar sobre negro con esquinas marcadas | Wireframe geodésico en WebGL, con anillos y núcleo que late |
-| **Aurora** | Cristal translúcido, botones en píldora | Gota líquida con degradado cónico (Canvas 2D) |
-| **Instrumento** | Grafito con acabados metálicos | Dial radial que mide la voz y barre al pensar (Canvas 2D) |
-
-```mermaid
-flowchart LR
-    AJ["Ajustes → Apariencia"] --> EL["Eliges un tema"]
-    EL --> DT["data-theme en el documento<br/>tokens CSS del tema"]
-    EL --> LS["Se guarda en el navegador<br/>valor dañado → Holo Ámbar"]
-    EL --> OR{"¿Qué orbe?"}
-    OR -- "Holo" --> WG["WebGL"]
-    OR -- "Aurora / Instrumento" --> CV["Canvas 2D"]
-    WG --> ES["Mismos estados y parámetros<br/>del orbe en los tres"]
-    CV --> ES
-```
-
----
-
-## El orbe: en qué estado está Tony
-
-En la app de escritorio, el orbe central siempre refleja un estado — no hace falta leer logs para
-saber qué está haciendo Tony, sea cual sea el tema:
-
-```mermaid
-flowchart LR
-    classDef listen fill:#2F6FED,stroke:#1c4db3,color:#ffffff
-    classDef speak fill:#2E9E5B,stroke:#1f7340,color:#ffffff
-    classDef wait fill:#E0A100,stroke:#a97800,color:#1a1200
-
-    R["REPOSO"] -->|"hablas"| L["ESCUCHANDO"]:::listen
-    L -->|"terminas"| P["PENSANDO"]
-    P -->|"responde"| H["HABLANDO"]:::speak
-    H -.->|"al terminar de hablar, vuelve a Reposo"| R
-    W["ESPERANDO TU RESPUESTA<br/>puede aparecer en cualquier momento,<br/>cuando Edith necesita tu permiso"]:::wait
-```
-
-El orbe pasa de **Reposo** a **Escuchando** cuando hablas, a **Pensando** mientras Jarvis y Viernes
-trabajan y a **Hablando** cuando responde. Si Edith necesita tu permiso, aparece **Esperando tu
-respuesta**. Su tamaño sigue el nivel de la voz; con `prefers-reduced-motion` el movimiento se
-anula y solo cambia el brillo, y sin WebGL el tema Holo muestra una versión estática, pero el
-estado se nota igual por el halo y el color.
-
 ---
 
 ## Agentes, skills y subagentes
@@ -675,7 +624,7 @@ Diferencias con Linux:
 ## Uso rápido
 
 ```bash
-uv run tony                          # abre la app de escritorio (orbe + chat)
+uv run tony                          # abre la app de escritorio (chat por texto y voz)
 uv run tony chat                     # conversación por terminal
 uv run tony run viernes "Lista mis notas"   # ejecuta una tarea puntual y la imprime en JSON
 ```
@@ -807,7 +756,7 @@ sección `## Subagentes` (`- <nombre>: <descripción>`) y puede llamar a `tony.r
 El subagente se ejecuta dentro de la tarea padre: comparte su id, su log
 `logs/tasks/<task_id>.jsonl` (entre `subagent_started` y `subagent_finished`), sus límites y su
 cómputo de tokens. Cada llamada suya pasa por Edith y se audita con `agent: "<agente>/<nombre>"`, y
-el panel Actividad la muestra bajo un nodo hijo de la tarea. `tony.run_subagent` no está limitado
+`tony audit` la muestra con ese nombre. `tony.run_subagent` no está limitado
 por `limits.tool_timeout_s`: lo limita el `task_timeout_s` de la tarea padre, y cancelar la tarea
 padre detiene al subagente y cierra sus servidores MCP.
 
@@ -1013,30 +962,34 @@ compilada en `tony/apps/desktop/web/dist/` y cargada desde un fichero local: no 
 servidor ni puerto, ni un navegador aparte. El núcleo (Jarvis, Viernes, Edith) corre en su propio
 hilo; la página solo envía comandos JSON (validados antes de llegar al núcleo) y recibe eventos, de
 modo que un fallo del núcleo (modelo caído, servidor MCP roto, excepción) se muestra como error en
-el chat y la ventana sigue abierta. El audio no pasa por la página: el núcleo solo le envía niveles
-(`voice_level`) para animar el orbe.
+el chat y la ventana sigue abierta. El audio no pasa por la página: la voz se graba y se reproduce en el
+núcleo.
 
-- **Orbe**: en el centro, detrás del chat. Su estado sale de los eventos (ver [el orbe](#el-orbe-en-qué-estado-está-tony)
-  más arriba); su tamaño sigue el nivel del micrófono o de la voz. Sin WebGL el tema Holo muestra un
-  orbe estático y el resto funciona igual.
+Es un chat sencillo de una sola columna:
+
 - **Chat**: mensajes por agente, con el color de cada uno (ver la [tabla de agentes](#qué-es)) y el
   resto (incluido el usuario) en gris. Las respuestas crecen a medida que llegan y se muestran como
-  Markdown (con tablas; el HTML en bruto se escapa). Intro envía el mensaje; el selector
-  `auto/voice/text/both` cambia el modo de respuesta y el botón de micrófono escucha una frase (ver
-  [Voz](#voz)).
-- **Actividad** (plegable): cada tarea delegada con su agente y objetivo, sus llamadas a tools con
-  veredicto (y decisión del usuario), las de subagentes agrupadas bajo su nodo, mostradas con la
-  más reciente primero.
-- **MCPs** (plegable): cada servidor MCP conectado por agente, con su estado (en rojo si está
-  caído) y un icono de información con una breve descripción. Al arrancar se comprueba en segundo
-  plano cada servidor de Jarvis y Viernes; uno caído por fallo de conexión se reintenta solo (3 veces con espera creciente) y pasa a verde en cuanto conecta.
-- **Edith** (plegable): la auditoría de hoy (fecha local, sin argumentos de las tools) filtrable
-  por veredicto, con las llamadas nuevas añadidas al vuelo.
-- **Tarjeta de confirmación**: sobre el orbe, con la pregunta pendiente y los botones «Permitir»,
-  «Denegar» y, cuando procede, «Permitir siempre»; el foco empieza en «Denegar».
-- **Ajustes de audio y apariencia**: el botón de ajustes abre la elección de dispositivos de audio
-  y, en «Apariencia», el tema visual (Holo Ámbar, Aurora o Instrumento). La elección se guarda en
-  el almacenamiento local de la ventana; si el valor guardado no es válido se vuelve a Holo Ámbar.
+  Markdown (con tablas; el HTML en bruto se escapa). Escribe y pulsa Intro o «Enviar». Las
+  respuestas siempre aparecen escritas en el chat, también cuando Tony las dice en voz alta.
+- **Micrófono**: escucha una frase (ver [Voz](#voz)); mientras se cargan los modelos o si la voz no
+  está disponible, aparece desactivado y su tooltip dice por qué.
+- **«Tony me habla»**: un interruptor que decide si Tony también responde en voz alta. Está
+  encendido cuando el modo de respuesta es `both` o `voice` y apagado cuando es `text` o `auto`.
+  Encenderlo cambia el modo a `both` (habla y escribe); apagarlo, a `text` (solo escribe). En `auto`
+  se muestra apagado porque los mensajes escritos reciben respuesta solo escrita, aunque lo que
+  dices por el micrófono se sigue respondiendo en voz alta; enciéndelo para pasar a `both`. Los
+  modos `auto` y `voice` se siguen pudiendo elegir pidiéndoselo a Jarvis o con `reply_mode` en
+  `config/tony.yaml`.
+- **Tarjeta de confirmación**: centrada sobre el chat, con la pregunta pendiente y los botones
+  «Permitir», «Denegar» y, cuando procede, «Permitir siempre»; el foco empieza en «Denegar».
+- **Capa del PIN**: se abre cuando Edith necesita el PIN (ver más abajo). La ventana no tiene un
+  botón para bloquear Edith a mano; el rebloqueo por inactividad sigue funcionando.
+
+La ventana no muestra la actividad de las tareas, la auditoría ni el estado de los servidores MCP:
+consulta las tareas y sus llamadas a tools con `tony audit`, y el estado de los MCP con
+`tony mcp list` o `tony doctor`. Los dispositivos de audio son los de `voice.input_device` y
+`voice.output_device` en `config/tony.yaml` o, si valen `null`, los
+predeterminados del sistema.
 
 «Permitir siempre» solo aparece si ninguna regla `deny` de la política tiene un patrón que encaje
 con la tool pendiente (sin mirar sus condiciones `when`); por eso nunca se ofrece, por ejemplo,
@@ -1129,7 +1082,7 @@ distinto de `faster-whisper/<modelo>`, `voice.vad` distinto de `silero` o un fal
 voz todo sigue funcionando por texto y el tooltip del micrófono dice por qué.
 
 Los dispositivos de entrada/salida que se listan son los reales del sistema (vía PipeWire), los
-mismos que ves en los ajustes de audio — no las duplicidades internas de ALSA ni los flujos de
+mismos que ves en los ajustes de sonido del sistema — no las duplicidades internas de ALSA ni los flujos de
 otras apps. La detección se hace fuera del bucle del núcleo (`pw-dump`, 5 s de límite) y varias
 peticiones simultáneas comparten una sola. Si eliges un dispositivo, se valida su tipo, el nombre
 se compara exacto y, si no, sin distinguir mayúsculas ni espacios; si acaba usándose el
@@ -1369,8 +1322,8 @@ flatpak run io.github.renzoramosdev.Tony --focus    # la levanta y escucha
 ```
 
 Permisos del sandbox: Wayland (con X11 de reserva), PulseAudio (micrófono y altavoces), red, el
-directorio personal, el servicio de notificaciones, la GPU (`--device=dri`, para el WebGL del orbe;
-sin ella se ve el orbe estático) y `--env=QTWEBENGINE_DISABLE_SANDBOX=1`: el sandbox interno de
+directorio personal, el servicio de notificaciones, la GPU (`--device=dri`, para que el motor web
+dibuje la ventana con aceleración) y `--env=QTWEBENGINE_DISABLE_SANDBOX=1`: el sandbox interno de
 Chromium no puede arrancar dentro de bubblewrap con PySide6 instalado por pip, así que se desactiva
 solo dentro del Flatpak (bubblewrap sigue siendo el sandbox exterior y la página solo ejecuta su
 propio código local). Para usar otro `TONY_HOME`:
@@ -1394,9 +1347,6 @@ tony/
 ├── apps/
 │   ├── cli/            la CLI (chat, run, doctor, policy, recover, routines...)
 │   └── desktop/        la ventana nativa y su interfaz web (React + TypeScript)
-│       └── web/src/
-│           ├── orb/    orbe WebGL (Holo) y renderizadores Canvas 2D (Aurora, Instrumento)
-│           └── theme/  temas visuales y su almacenamiento
 └── core/
     ├── orchestrator/   el bucle de tareas, el proxy de tools y los comandos
     ├── guard/          política, confirmaciones, aprobaciones, PIN y auditoría
