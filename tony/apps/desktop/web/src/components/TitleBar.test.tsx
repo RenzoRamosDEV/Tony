@@ -64,4 +64,34 @@ describe("TitleBar", () => {
     expect(controls.toggleMaximize).toHaveBeenCalledTimes(1);
     expect(controls.close).toHaveBeenCalledTimes(1);
   });
+
+  it("the Google control sends exactly connect_google", () => {
+    const onCommand = vi.fn();
+    render(<TitleBar window={fakeControls()} google="idle" onCommand={onCommand} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Conectar con Google" }));
+
+    expect(onCommand).toHaveBeenCalledTimes(1);
+    expect(onCommand).toHaveBeenCalledWith({ type: "connect_google" });
+  });
+
+  it("the Google control is disabled while an attempt is pending", () => {
+    const onCommand = vi.fn();
+    render(<TitleBar window={fakeControls()} google="pending" onCommand={onCommand} />);
+
+    const button = screen.getByRole("button", { name: "Conectando con Google…" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Conectar con Google" })).toBeNull();
+  });
+
+  it("pressing the Google control does not start a window move", () => {
+    const controls = fakeControls();
+    render(<TitleBar window={controls} google="idle" onCommand={vi.fn()} />);
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Conectar con Google" }), { button: 0 });
+
+    expect(controls.startMove).not.toHaveBeenCalled();
+  });
 });

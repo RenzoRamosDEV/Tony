@@ -242,4 +242,18 @@ describe("App", () => {
 
     expect(screen.getByText(/no QWebChannel/)).toBeInTheDocument();
   });
+
+  it("the Google control sends the command and a connected event shows the notice", async () => {
+    const bridge = await mount();
+
+    fireEvent.click(screen.getByRole("button", { name: "Conectar con Google" }));
+    expect(bridge.sent).toEqual([{ type: "connect_google" }]);
+
+    bridge.emit({ type: "google_auth", ts: TS, state: "pending", reason: null, detail: null, missing_scopes: {} } as CoreEvent);
+    expect(screen.getByRole("button", { name: "Conectando con Google…" })).toBeDisabled();
+
+    bridge.emit({ type: "google_auth", ts: TS, state: "connected", reason: null, detail: null, missing_scopes: {} } as CoreEvent);
+    expect(screen.getByText("Google conectado")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conectar con Google" })).toBeEnabled();
+  });
 });

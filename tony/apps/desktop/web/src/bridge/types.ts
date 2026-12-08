@@ -126,6 +126,15 @@ export interface VoiceStateEvent extends Base {
   reason: string | null;
 }
 
+export type GoogleAuthState = "pending" | "connected" | "failed";
+export interface GoogleAuthEvent extends Base {
+  type: "google_auth";
+  state: GoogleAuthState;
+  reason: string | null;
+  detail: string | null;
+  missing_scopes: Record<string, string[]>;
+}
+
 export type CoreEvent =
   | TokenEvent
   | ProgressEvent
@@ -141,7 +150,8 @@ export type CoreEvent =
   | ReplyModeEvent
   | TurnStartedEvent
   | TranscriptEvent
-  | VoiceStateEvent;
+  | VoiceStateEvent
+  | GoogleAuthEvent;
 
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }
@@ -149,7 +159,8 @@ export type Command =
   | { type: "set_mode"; mode: ReplyMode }
   | { type: "unlock"; pin: string | null }
   | { type: "listen" }
-  | { type: "stop_listening" };
+  | { type: "stop_listening" }
+  | { type: "connect_google" };
 
 export type ResizeEdge = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 

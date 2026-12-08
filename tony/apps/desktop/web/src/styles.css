@@ -129,6 +129,10 @@ pre {
   gap: 0.15rem;
 }
 
+.title-bar-button:disabled {
+  opacity: 0.5;
+}
+
 .title-bar-button {
   display: inline-flex;
   align-items: center;
@@ -279,6 +283,14 @@ pre {
 
 .chat-line-system {
   color: var(--warn);
+}
+
+.chat-line-notice {
+  align-self: center;
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .chat-speaker {

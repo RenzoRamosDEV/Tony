@@ -220,7 +220,7 @@ describe("speak-only turn", () => {
 describe("state shape", () => {
   it("holds only what the chat page shows", () => {
     expect(Object.keys(initialState()).sort()).toEqual(
-      ["confirmation", "messages", "nextId", "pin", "replyMode", "voice", "writes"],
+      ["confirmation", "google", "messages", "nextId", "pin", "replyMode", "voice", "writes"],
     );
   });
 });
@@ -248,5 +248,97 @@ describe("events the page does not show", () => {
     const before = apply({ kind: "sent", text: "Hola" });
 
     expect(reduce(before, { kind: "event", event, now: NOW })).toBe(before);
+  });
+});
+
+const GMAIL = [
+  "https://www.googleapis.com/auth/gmail.modify",
+  "https://www.googleapis.com/auth/gmail.settings.basic",
+];
+const google = (
+  state: "pending" | "connected" | "failed",
+  over: { reason?: string; detail?: string | null; missing_scopes?: Record<string, string[]> } = {},
+): CoreEvent =>
+  ({
+    type: "google_auth", ts: TS, state, reason: null, detail: null, missing_scopes: {}, ...over,
+  }) as CoreEvent;
+const notices = (state: UiState) => state.messages.filter((m) => m.kind === "notice").map((m) => m.text);
+
+describe("google sign-in", () => {
+  it("starts idle", () => {
+    expect(initialState().google).toBe("idle");
+  });
+
+  it("pending marks the attempt and adds no message", () => {
+    const state = apply(google("pending"));
+
+    expect(state.google).toBe("pending");
+    expect(state.messages).toEqual([]);
+  });
+
+  it("connected adds one notice and ends the attempt", () => {
+    const state = apply(google("pending"), google("connected"));
+
+    expect(state.google).toBe("idle");
+    expect(notices(state)).toEqual(["Google conectado"]);
+    expect(state.messages).toHaveLength(1);
+    expect(state.messages[0]).toMatchObject({ kind: "notice", label: "", agent: "system" });
+  });
+
+  it("a partial grant names the service and suggests reconnecting", () => {
+    const [text] = notices(apply(google("connected", { missing_scopes: { gmail: GMAIL } })));
+
+    expect(text).toContain("Google conectado");
+    expect(text).toContain("Gmail");
+    expect(text).toMatch(/vuelve a conectar/i);
+  });
+
+  it("names every service missing permissions", () => {
+    const [text] = notices(
+      apply(google("connected", { missing_scopes: { calendar: ["c"], drive: ["d"] } })),
+    );
+
+    expect(text).toContain("Calendar");
+    expect(text).toContain("Drive");
+    expect(text).not.toContain("Gmail");
+  });
+
+  it("not configured names the variables and config/.env", () => {
+    const [text] = notices(
+      apply(google("failed", { reason: "not_configured", detail: "GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET" })),
+    );
+
+    expect(text).toContain("GOOGLE_CLIENT_ID");
+    expect(text).toContain("GOOGLE_CLIENT_SECRET");
+    expect(text).toContain("config/.env");
+  });
+
+  const reasons: [string, RegExp][] = [
+    ["locked", /PIN/],
+    ["browser_unavailable", /navegador/],
+    ["denied", /cancelado/],
+    ["authorization_failed", /autorización/],
+    ["timeout", /tiempo/],
+    ["exchange_failed", /rechazó/],
+    ["no_refresh_token", /renovación/],
+    ["write_failed", /guardar/],
+    ["something_new", /something_new/],
+  ];
+  it.each(reasons)("failure %s has its Spanish notice and ends the attempt", (reason, text) => {
+    const state = apply(google("pending"), google("failed", { reason }));
+
+    expect(state.google).toBe("idle");
+    expect(notices(state)).toHaveLength(1);
+    expect(notices(state)[0]).toMatch(text);
+  });
+
+  it("a refused second attempt keeps the first pending and adds no notice", () => {
+    const refused = apply(google("pending"), google("failed", { reason: "in_progress" }));
+
+    expect(refused.google).toBe("pending");
+    expect(refused.messages).toEqual([]);
+    const done = reduce(refused, { kind: "event", event: google("connected"), now: NOW });
+    expect(done.google).toBe("idle");
+    expect(notices(done)).toEqual(["Google conectado"]);
   });
 });

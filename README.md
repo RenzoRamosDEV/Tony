@@ -987,6 +987,14 @@ Es un chat sencillo de una sola columna:
   «Permitir», «Denegar» y, cuando procede, «Permitir siempre»; el foco empieza en «Denegar».
 - **Capa del PIN**: se abre cuando Edith necesita el PIN (ver más abajo). La ventana no tiene un
   botón para bloquear Edith a mano; el rebloqueo por inactividad sigue funcionando.
+- **«Conectar con Google»**: un pequeño botón con un icono de cuenta en la barra de título que
+  hace el mismo inicio de sesión único que `tony google connect` (ver
+  [Cuenta de Google](#cuenta-de-google-tony-google)). Mientras esperas en el navegador queda
+  desactivado como «Conectando con Google…» y puedes seguir chateando; al terminar, el chat muestra
+  un aviso: «Google conectado», los servicios a los que les faltan permisos o por qué falló (por
+  ejemplo, qué variable falta en `config/.env`). Con Edith bloqueada se rechaza. Úsalo cuando
+  `tony google status` diga que la conexión caducó: en modo «Testing» Google la caduca cada 7 días.
+  La siguiente tarea ya arranca los servidores de Google con las credenciales nuevas.
 
 La ventana no muestra la actividad de las tareas, la auditoría ni el estado de los servidores MCP:
 consulta las tareas y sus llamadas a tools con `tony audit`, y el estado de los MCP con

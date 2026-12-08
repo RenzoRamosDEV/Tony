@@ -89,4 +89,14 @@ describe("ChatPanel", () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
   });
+
+  it("renders a notice apart from agent bubbles, without a speaker label", () => {
+    const notice = message(3, { kind: "notice", agent: "system", label: "", text: "Google conectado" });
+    render(<ChatPanel messages={[...MESSAGES, notice]} onSend={vi.fn()} />);
+
+    const item = screen.getByText("Google conectado").closest("li")!;
+    expect(item).toHaveClass("chat-line-notice");
+    expect(item.textContent?.trim()).toBe("Google conectado");
+    expect(item.querySelector(".chat-speaker")).toBeNull();
+  });
 });

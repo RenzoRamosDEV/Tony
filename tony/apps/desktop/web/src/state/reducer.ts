@@ -1,6 +1,7 @@
 import type {
   AuthEvent,
   CoreEvent,
+  GoogleAuthEvent,
   NeedsConfirmationEvent,
   ReplyMode,
   VoiceStateName,
@@ -31,7 +32,20 @@ const MIC_TOOLTIPS: Record<Exclude<VoiceStateName, "unavailable">, string> = {
   listening: "Escuchando: pulse para parar",
 };
 
-export type MessageKind = "user" | "agent" | "system";
+const GOOGLE_SERVICES: Record<string, string> = { calendar: "Calendar", gmail: "Gmail", drive: "Drive" };
+const GOOGLE_FAILURES: Record<string, string> = {
+  locked: "Desbloquea Edith con el PIN antes de conectar con Google.",
+  browser_unavailable: "No se pudo abrir el navegador para conectar con Google.",
+  denied: "Has cancelado el permiso en Google.",
+  authorization_failed: "Google no completó la autorización.",
+  timeout: "Se agotó el tiempo esperando la autorización de Google.",
+  exchange_failed: "Google rechazó el intercambio del código de autorización.",
+  no_refresh_token: "Google no devolvió un token de renovación; vuelve a conectar.",
+  write_failed: "No se pudieron guardar las credenciales de Google.",
+};
+
+export type MessageKind = "user" | "agent" | "system" | "notice";
+export type GoogleView = "idle" | "pending";
 
 export interface ChatMessage {
   id: number;
@@ -61,6 +75,7 @@ export interface UiState {
   voice: { state: VoiceStateName; reason: string | null };
   confirmation: NeedsConfirmationEvent | null;
   pin: PinView;
+  google: GoogleView;
 }
 
 export type UiAction =
@@ -79,6 +94,7 @@ export function initialState(): UiState {
     voice: { state: "loading", reason: null },
     confirmation: null,
     pin: { mode: "hidden", message: "", retryAt: 0, canUnlock: false },
+    google: "idle",
   };
 }
 
@@ -149,6 +165,30 @@ function onAuth(state: UiState, event: AuthEvent, now: number): UiState {
   };
 }
 
+function googleNotice(event: GoogleAuthEvent): string {
+  if (event.state === "connected") {
+    const lacking = Object.keys(event.missing_scopes).map((service) => GOOGLE_SERVICES[service] ?? service);
+    return lacking.length === 0
+      ? "Google conectado"
+      : `Google conectado, pero a ${lacking.join(", ")} le faltan permisos: vuelve a conectar y concédelos.`;
+  }
+  if (event.reason === "not_configured") {
+    return `Para conectar con Google falta ${event.detail} en config/.env.`;
+  }
+  return GOOGLE_FAILURES[event.reason ?? ""] ?? `No se pudo conectar con Google (${event.reason}).`;
+}
+
+function onGoogleAuth(state: UiState, event: GoogleAuthEvent): UiState {
+  if (event.state === "pending") {
+    return { ...state, google: "pending" };
+  }
+  // Refusing a second command says nothing about the attempt still running.
+  if (event.reason === "in_progress") {
+    return state;
+  }
+  return { ...addMessage(state, "notice", "system", "", googleNotice(event)), google: "idle" };
+}
+
 function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
   switch (event.type) {
     case "turn_started":
@@ -179,6 +219,8 @@ function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
       return { ...state, confirmation: event };
     case "auth":
       return onAuth(state, event, now);
+    case "google_auth":
+      return onGoogleAuth(state, event);
     default:
       return state;
   }

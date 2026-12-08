@@ -41,14 +41,20 @@ export function ChatPanel({ messages, onSend }: Props) {
         {messages.length === 0 ? (
           <li className="chat-empty">La conversación aparece aquí, hablada o escrita.</li>
         ) : (
-          messages.map((message) => (
-            <li key={message.id} className={`chat-line chat-line-${message.kind}`}>
-              <span className="chat-speaker" style={{ color: message.colour }}>
-                {message.label}:
-              </span>{" "}
-              <MessageText message={message} />
-            </li>
-          ))
+          messages.map((message) =>
+            message.kind === "notice" ? (
+              <li key={message.id} className="chat-line chat-line-notice" role="status">
+                <MessageText message={message} />
+              </li>
+            ) : (
+              <li key={message.id} className={`chat-line chat-line-${message.kind}`}>
+                <span className="chat-speaker" style={{ color: message.colour }}>
+                  {message.label}:
+                </span>{" "}
+                <MessageText message={message} />
+              </li>
+            ),
+          )
         )}
       </ul>
       <form

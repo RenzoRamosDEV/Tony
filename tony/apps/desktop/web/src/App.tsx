@@ -65,7 +65,7 @@ export function App({ connect = connectBridge }: Props) {
 
   return (
     <>
-      <TitleBar window={windowControls} />
+      <TitleBar window={windowControls} google={state.google} onCommand={send} />
       <ResizeHandles window={windowControls} />
       <main className="app">
         <Chat messages={state.messages} onSend={sendText} />
