@@ -1,6 +1,5 @@
 import type {
   AuthEvent,
-  AuthReason,
   CoreEvent,
   NeedsConfirmationEvent,
   ReplyMode,
@@ -52,7 +51,6 @@ export interface PinView {
   /** Epoch milliseconds when the PIN can be typed again. */
   retryAt: number;
   canUnlock: boolean;
-  reason: AuthReason | null;
 }
 
 export interface UiState {
@@ -80,7 +78,7 @@ export function initialState(): UiState {
     replyMode: "auto",
     voice: { state: "loading", reason: null },
     confirmation: null,
-    pin: { mode: "hidden", message: "", retryAt: 0, canUnlock: false, reason: null },
+    pin: { mode: "hidden", message: "", retryAt: 0, canUnlock: false },
   };
 }
 
@@ -147,7 +145,6 @@ function onAuth(state: UiState, event: AuthEvent, now: number): UiState {
       message: PIN_MESSAGES[event.reason] ?? "",
       retryAt: now + event.retry_in_s * 1000,
       canUnlock: event.state === "locked",
-      reason: event.reason,
     },
   };
 }

@@ -198,11 +198,6 @@ describe("PIN view", () => {
     expect(apply(auth("unlocked", "unlocked"), { kind: "unlock_requested" }).pin.mode).toBe("hidden");
   });
 
-  it("keeps the latest auth reason, none before the first auth event", () => {
-    expect(initialState().pin.reason).toBeNull();
-    expect(apply(auth("locked", "start"), auth("locked", "cancelled")).pin.reason).toBe("cancelled");
-  });
-
   it("cancelling hides the prompt", () => {
     expect(apply(auth("locked", "start"), { kind: "pin_cancelled" }).pin.mode).toBe("hidden");
   });
