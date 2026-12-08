@@ -109,8 +109,8 @@ Conventions:
 
 TD-4 (`docs/diagrams/*.png`) and TD-5 (audio-settings notes under `docs/superpowers/`) are kept as documentation.
 
-- [ ] 11.1 Replace the Flatpak manifest comment «Hardware WebGL for the orb…» with one about QtWebEngine GPU compositing. Keep `--device=dri`. Verify `uv run pytest -q -p no:cacheprovider tests/test_packaging.py tests/test_readme.py` passes
-- [ ] 11.2 Search the README for mentions of removed pieces (`voice_level`, `list_devices`, `lock`, «Ajustes», «orbe», `auditToday`, MCP probe at start) and fix any that remain. The header logo images stay. Verify `uv run pytest -q -p no:cacheprovider tests/test_readme.py` passes
+- [x] 11.1 Replace the Flatpak manifest comment «Hardware WebGL for the orb…» with one about QtWebEngine GPU compositing. Keep `--device=dri`. Verify `uv run pytest -q -p no:cacheprovider tests/test_packaging.py tests/test_readme.py` passes
+- [x] 11.2 Search the README for mentions of removed pieces (`voice_level`, `list_devices`, `lock`, «Ajustes», «orbe», `auditToday`, MCP probe at start) and fix any that remain. The header logo images stay. Verify `uv run pytest -q -p no:cacheprovider tests/test_readme.py` passes
 
 ## 12. Final verification
 
