@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +17,7 @@ def clock():
     return NOW
 
 
+GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 RESULT = TaskResult(resumen="hecho", datos=["a.md"], pasos=["listar"])
 
 CASES = [
@@ -162,6 +164,56 @@ CASES = [
     (
         ev.voice_state("ready"),
         {"type": "voice_state", "state": "ready", "reason": None},
+    ),
+    (
+        ev.google_auth("pending"),
+        {
+            "type": "google_auth",
+            "state": "pending",
+            "reason": None,
+            "detail": None,
+            "missing_scopes": {},
+        },
+    ),
+    (
+        ev.google_auth("connected"),
+        {
+            "type": "google_auth",
+            "state": "connected",
+            "reason": None,
+            "detail": None,
+            "missing_scopes": {},
+        },
+    ),
+    (
+        ev.google_auth("connected", missing_scopes={"gmail": GMAIL_SCOPES}),
+        {
+            "type": "google_auth",
+            "state": "connected",
+            "reason": None,
+            "detail": None,
+            "missing_scopes": {"gmail": GMAIL_SCOPES},
+        },
+    ),
+    (
+        ev.google_auth("failed", reason="not_configured", detail="GOOGLE_CLIENT_ID"),
+        {
+            "type": "google_auth",
+            "state": "failed",
+            "reason": "not_configured",
+            "detail": "GOOGLE_CLIENT_ID",
+            "missing_scopes": {},
+        },
+    ),
+    (
+        ev.google_auth("failed", reason="timeout"),
+        {
+            "type": "google_auth",
+            "state": "failed",
+            "reason": "timeout",
+            "detail": None,
+            "missing_scopes": {},
+        },
     ),
 ]
 
@@ -317,3 +369,14 @@ def test_clarification_requested_masks_secrets_in_question_and_options():
 def test_task_started_origin_only_when_given():
     assert "origin" not in ev.task_started("t1", "viernes", "o")
     assert ev.task_started("t1", "viernes", "o", origin="routine")["origin"] == "routine"
+
+
+GOLDEN_GOOGLE = Path(__file__).resolve().parents[2] / "golden" / "google" / "events_connect.jsonl"
+
+
+def test_google_auth_pending_then_connected_matches_golden():
+    events = [ev.google_auth("pending", clock=clock), ev.google_auth("connected", clock=clock)]
+
+    lines = "".join(json.dumps(event) + "\n" for event in events)
+
+    assert lines == GOLDEN_GOOGLE.read_text(encoding="utf-8")

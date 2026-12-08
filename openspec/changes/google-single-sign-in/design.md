@@ -52,7 +52,8 @@ New package `tony/core/google/`:
 | `files.py` | `GoogleFiles(base)`: layout, golden-format serialisation, atomic private writes, stray Gmail file, remove | adapter (filesystem) |
 | `status.py` | `inspect(files, client, endpoint)` → `GoogleStatus` | orchestration |
 
-- `flow.connect` is synchronous and blocking (listener wait); callers run it in a thread (`asyncio.to_thread` in the core, directly in the CLI).
+- `flow.connect` is synchronous and blocking (listener wait); callers run it in a thread (a daemon thread awaited like `asyncio.to_thread` in the core, so a pending browser wait never delays app exit; directly in the CLI).
+- `defaults.py` builds the real ports (`LoopbackListener`, `webbrowser.open` returning `False` on `webbrowser.Error`, `GoogleTokenEndpoint`) for both the CLI and the core.
 - File writing is a separate step from `connect`, so the core can delay it behind the turn gate (D7) and the CLI can write immediately.
 
 ### D3. File layout under `${HOME}/.config/tony/google/`

@@ -1,0 +1,2 @@
+{"type": "google_auth", "ts": "2026-11-01T09:00:05+00:00", "state": "pending", "reason": null, "detail": null, "missing_scopes": {}}
+{"type": "google_auth", "ts": "2026-11-01T09:00:05+00:00", "state": "connected", "reason": null, "detail": null, "missing_scopes": {}}

@@ -5,6 +5,7 @@ from tony.core.orchestrator.commands import (
     AnswerClarification,
     Cancel,
     Confirm,
+    ConnectGoogle,
     DeleteConversation,
     InvalidCommand,
     ListConversations,
@@ -45,6 +46,7 @@ from tony.core.orchestrator.commands import (
         ({"type": "list_conversations"}, ListConversations()),
         ({"type": "resume_conversation", "id": "c1"}, ResumeConversation(id="c1")),
         ({"type": "delete_conversation", "id": "c1"}, DeleteConversation(id="c1")),
+        ({"type": "connect_google"}, ConnectGoogle()),
     ],
 )
 def test_valid_commands(raw, command):
@@ -69,6 +71,7 @@ def test_valid_commands(raw, command):
         ({"type": "list_conversations", "limit": 1}, "list_conversations"),
         ({"type": "lock"}, "lock"),
         ({"type": "list_devices"}, "list_devices"),
+        ({"type": "connect_google", "scopes": "all"}, "connect_google"),
         ({"type": "set_audio_device", "kind": "input", "device": "Mic A"}, "set_audio_device"),
     ],
 )

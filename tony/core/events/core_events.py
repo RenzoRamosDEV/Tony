@@ -15,6 +15,7 @@ ReplyMode = Literal["auto", "voice", "text", "both"]
 Origin = Literal["text", "voice"]
 VoiceState = Literal["loading", "ready", "listening", "unavailable"]
 AuthState = Literal["locked", "unlocked"]
+GoogleAuthState = Literal["pending", "connected", "failed"]
 AuthReason = Literal[
     "start",
     "no_lock_file",
@@ -218,3 +219,21 @@ def voice_state(state: VoiceState, reason: str | None = None, *, clock: Clock = 
 
 def conversations(items: list[ConversationSummary], *, clock: Clock = utc_now) -> Event:
     return _event("conversations", clock, items=[dataclasses.asdict(item) for item in items])
+
+
+def google_auth(
+    state: GoogleAuthState,
+    *,
+    reason: str | None = None,
+    detail: str | None = None,
+    missing_scopes: dict[str, list[str]] | None = None,
+    clock: Clock = utc_now,
+) -> Event:
+    return _event(
+        "google_auth",
+        clock,
+        state=state,
+        reason=reason,
+        detail=detail,
+        missing_scopes=missing_scopes or {},
+    )
