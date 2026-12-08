@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
-import type { AuditRow, Command, CoreEvent, ResizeEdge, TonyBridge, WindowBridge } from "./bridge/types";
+import type { Command, CoreEvent, ResizeEdge, TonyBridge, WindowBridge } from "./bridge/types";
 
 const chatRenders = vi.hoisted(() => ({ count: 0 }));
 
@@ -51,9 +51,6 @@ class FakeBridge implements TonyBridge {
   }
   send(command: Command) {
     this.sent.push(command);
-  }
-  auditToday(): Promise<AuditRow[]> {
-    return Promise.resolve([]);
   }
   emit(...events: CoreEvent[]) {
     act(() => {

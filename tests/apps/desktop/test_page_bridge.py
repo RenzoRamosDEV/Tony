@@ -1,13 +1,9 @@
 import json
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from tony.apps.desktop.page_bridge import PageBridge
 from tony.core.events import core_events as ev
-from tony.core.guard.audit import AUDIT_FILE
-
-NOW = datetime(2026, 11, 1, 12, 0, tzinfo=timezone(timedelta(hours=1)))
 
 
 class Page:
@@ -17,9 +13,9 @@ class Page:
 
 
 @pytest.fixture
-def made(qapp, tmp_path):
+def made(qapp):
     submitted, reported = [], []
-    bridge = PageBridge(submitted.append, reported.append, tmp_path, now=lambda: NOW)
+    bridge = PageBridge(submitted.append, reported.append)
     return bridge, Page(bridge), submitted, reported
 
 
@@ -92,32 +88,6 @@ def test_rejected_commands_are_shown_and_reported_but_not_submitted(made):
     assert reported == [error]
 
 
-def test_audit_today_returns_the_rows_as_json(made, tmp_path):
-    bridge, *_ = made
-    path = tmp_path / AUDIT_FILE
-    path.parent.mkdir(parents=True)
-    line = {
-        "ts": "2026-11-01T10:00:00Z",
-        "agent": "viernes",
-        "tool": "shell.run",
-        "args_preview": "{}",
-        "verdict": "deny",
-        "rule": "r/deny",
-        "user_decision": None,
-    }
-    path.write_text(json.dumps(line) + "\n", encoding="utf-8")
-    assert json.loads(bridge.auditToday()) == [
-        {
-            "time": "11:00:00",
-            "agent": "viernes",
-            "tool": "shell.run",
-            "verdict": "deny",
-            "rule": "r/deny",
-            "user_decision": None,
-        }
-    ]
-
-
-def test_audit_today_without_audit_is_an_empty_list(made):
-    bridge, *_ = made
-    assert bridge.auditToday() == "[]"
+def test_bridge_has_no_audit_slot(qapp):
+    bridge = PageBridge(lambda command: None, lambda event: None)
+    assert not hasattr(bridge, "auditToday")

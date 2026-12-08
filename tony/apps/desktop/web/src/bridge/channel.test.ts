@@ -19,15 +19,11 @@ function fakeTony() {
     focusConfirmation: new FakeSignal<[]>(),
     sent: [] as string[],
     readyCalls: 0,
-    auditRows: "[]",
     send(text: string) {
       this.sent.push(text);
     },
     ready() {
       this.readyCalls += 1;
-    },
-    auditToday(callback: (result: string) => void) {
-      callback(this.auditRows);
     },
   };
 }
@@ -135,23 +131,11 @@ describe("connectBridge", () => {
     expect(tony.sent).toEqual(['{"type":"confirm","task_id":"t1","decision":"allow"}']);
   });
 
-  it("parses today's audit rows", async () => {
-    const tony = fakeTony();
-    const row = { time: "10:00:00", agent: "viernes", tool: "shell.run", verdict: "deny", rule: "r", user_decision: null };
-    tony.auditRows = JSON.stringify([row]);
-    install(tony);
+  it("exposes no audit API", async () => {
+    install(fakeTony());
     const bridge = await connectBridge();
 
-    await expect(bridge.auditToday()).resolves.toEqual([row]);
-  });
-
-  it("treats a malformed audit answer as no rows", async () => {
-    const tony = fakeTony();
-    tony.auditRows = "oops";
-    install(tony);
-    const bridge = await connectBridge();
-
-    await expect(bridge.auditToday()).resolves.toEqual([]);
+    expect("auditToday" in bridge).toBe(false);
   });
 
   it("forwards focus requests", async () => {

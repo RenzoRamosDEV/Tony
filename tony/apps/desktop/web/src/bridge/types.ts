@@ -176,15 +176,6 @@ export type Command =
   | { type: "list_devices" }
   | { type: "set_audio_device"; kind: "input" | "output"; device: string | null };
 
-export interface AuditRow {
-  time: string;
-  agent: string;
-  tool: string;
-  verdict: Verdict;
-  rule: string;
-  user_decision: UserDecision | null;
-}
-
 export type ResizeEdge = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 /** The window's own chrome, since the OS no longer draws a titlebar (see WindowControls). */
@@ -202,7 +193,6 @@ export interface TonyBridge {
   onEvent(handler: (event: CoreEvent) => void): void;
   onFocusConfirmation(handler: () => void): void;
   send(command: Command): void;
-  auditToday(): Promise<AuditRow[]>;
   /** Present only inside the desktop window, never in a plain browser tab. */
   window: WindowBridge | null;
 }

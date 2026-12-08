@@ -120,8 +120,8 @@ def test_qwebchannel_script_is_injected_at_document_creation(page):
     assert "QWebChannel" in script.sourceCode()
 
 
-def test_web_view_registers_the_bridge_and_disables_the_context_menu(qapp, tmp_path):
-    bridge = PageBridge(lambda command: None, lambda event: None, tmp_path, now=lambda: None)
+def test_web_view_registers_the_bridge_and_disables_the_context_menu(qapp):
+    bridge = PageBridge(lambda command: None, lambda event: None)
     view = create_web_view(HOME, bridge)
     try:
         assert view.contextMenuPolicy() == Qt.ContextMenuPolicy.NoContextMenu
@@ -132,11 +132,12 @@ def test_web_view_registers_the_bridge_and_disables_the_context_menu(qapp, tmp_p
         shiboken6.delete(view)
 
 
-def test_web_view_also_registers_window_controls_when_given(qapp, tmp_path):
-    bridge = PageBridge(lambda command: None, lambda event: None, tmp_path, now=lambda: None)
+def test_web_view_also_registers_window_controls_when_given(qapp):
+    bridge = PageBridge(lambda command: None, lambda event: None)
     controls = QObject()
     view = create_web_view(HOME, bridge, controls)
     try:
-        assert view.page().webChannel().registeredObjects() == {"tony": bridge, "windowControls": controls}
+        registered = view.page().webChannel().registeredObjects()
+        assert registered == {"tony": bridge, "windowControls": controls}
     finally:
         shiboken6.delete(view)

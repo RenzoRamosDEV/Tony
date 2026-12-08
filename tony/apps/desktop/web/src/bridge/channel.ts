@@ -1,4 +1,4 @@
-import type { AuditRow, Command, CoreEvent, ResizeEdge, TonyBridge } from "./types";
+import type { Command, CoreEvent, ResizeEdge, TonyBridge } from "./types";
 
 interface QtSignal<T extends unknown[]> {
   connect(handler: (...args: T) => void): void;
@@ -10,7 +10,6 @@ interface ChannelObject {
   focusConfirmation: QtSignal<[]>;
   send(text: string): void;
   ready(): void;
-  auditToday(callback: (result: string) => void): void;
 }
 
 /** The `windowControls` object Python registers, if any (tony/apps/desktop/window_controls.py). */
@@ -73,14 +72,6 @@ function wrap(tony: ChannelObject, windowControls: WindowChannelObject | undefin
     },
     send(command: Command) {
       tony.send(JSON.stringify(command));
-    },
-    auditToday() {
-      return new Promise<AuditRow[]>((resolve) => {
-        tony.auditToday((result) => {
-          const rows = parse<AuditRow[]>(result);
-          resolve(Array.isArray(rows) ? rows : []);
-        });
-      });
     },
     window: windowControls ? wrapWindow(windowControls) : null,
   };
