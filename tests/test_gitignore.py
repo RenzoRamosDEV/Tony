@@ -30,7 +30,7 @@ REQUIRED = [
 
 @pytest.fixture(scope="module")
 def entries():
-    return {line.strip() for line in GITIGNORE.read_text().splitlines()}
+    return {line.strip() for line in GITIGNORE.read_text(encoding="utf-8").splitlines()}
 
 
 @pytest.mark.parametrize("entry", REQUIRED)

@@ -51,7 +51,7 @@ async def run(home, steps=None, published=None):
 
 def log_lines(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_skills_listed_and_broken_skill_reported(tmp_path):
@@ -59,7 +59,7 @@ async def test_skills_listed_and_broken_skill_reported(tmp_path):
     set_native(home, "viernes", ["read_skill"])
     write_skill(home, "resumir", "Resume notas en tres viñetas", "Paso 1...")
     (home / "agents/viernes/skills/roto").mkdir()
-    (home / "agents/viernes/skills/roto/SKILL.md").write_text("sin frontmatter\n")
+    (home / "agents/viernes/skills/roto/SKILL.md").write_text("sin frontmatter\n", encoding="utf-8")
     published = []
 
     engine, result = await run(home, published=published)
@@ -120,7 +120,10 @@ async def test_read_skill_call_judged_and_audited(tmp_path):
     engine, _ = await run(home, steps)
 
     assert engine.replies[0].text == "Paso 1..."
-    audit = [json.loads(line) for line in (home / "logs/audit.jsonl").read_text().splitlines()]
+    audit = [
+        json.loads(line)
+        for line in (home / "logs/audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert [(line["tool"], line["verdict"], line["rule"], line["agent"]) for line in audit] == [
         ("tony.read_skill", "allow", "tony.read_skill/allow", "viernes")
     ]

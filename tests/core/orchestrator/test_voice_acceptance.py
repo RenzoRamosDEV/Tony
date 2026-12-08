@@ -25,13 +25,13 @@ def home_dir(tmp_path, monkeypatch):
 
 
 def audit(home):
-    lines = (home / "logs" / "audit.jsonl").read_text().splitlines()
+    lines = (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines]
 
 
 async def converse(tmp_path, answer_frames, answer_text, policy=NO_PIN):
     home, notes = home_for(tmp_path, policy)
-    (notes / "viejo.md").write_text("viejo")
+    (notes / "viejo.md").write_text("viejo", encoding="utf-8")
     set_config(home, "reply_mode: voice\n")
     loader = FakeLoader()
     loader.audio = ScriptedAudioInput(sessions=[UTTERANCE, answer_frames])

@@ -22,7 +22,11 @@ def deps_for(home, engine, **overrides):
 
 def audit_lines(home):
     path = home / "logs" / "audit.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return (
+        [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        if path.exists()
+        else []
+    )
 
 
 async def test_edith_is_the_default_guard(tmp_path):
@@ -52,10 +56,13 @@ async def test_guard_comes_from_config(tmp_path):
     home, _ = make_viernes_home(tmp_path)
     (home / "agents" / "edith").rename(home / "agents" / "vigia")
     (home / "agents" / "vigia" / "agent.md").write_text(
-        (home / "agents" / "vigia" / "agent.md").read_text().replace("name: edith", "name: vigia")
+        (home / "agents" / "vigia" / "agent.md")
+        .read_text(encoding="utf-8")
+        .replace("name: edith", "name: vigia"),
+        encoding="utf-8",
     )
     (home / "config").mkdir()
-    (home / "config" / "tony.yaml").write_text("guard: vigia\n")
+    (home / "config" / "tony.yaml").write_text("guard: vigia\n", encoding="utf-8")
     engine = FakeModelEngine(
         [CallTool("filesystem.read_file", {"path": "a.md"}), Final(structured=OK)]
     )

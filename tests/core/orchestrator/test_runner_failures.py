@@ -21,13 +21,16 @@ def deps_for(home, engine, **overrides):
 
 def read_log(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_non_worker_agent_is_rejected(tmp_path):
     home, _ = make_viernes_home(tmp_path)
     agent_md = home / "agents" / "viernes" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: worker", "role: front"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: worker", "role: front"),
+        encoding="utf-8",
+    )
     engine = FakeModelEngine([Final(structured=OK)])
 
     with pytest.raises(NotWorkerError, match="viernes.*not a worker"):
@@ -93,4 +96,6 @@ async def test_result_never_contains_resolved_secret(tmp_path):
     result = await run_task("viernes", REQUEST, deps)
 
     assert (result.resumen, result.datos) == ("token ***", {"k": "***"})
-    assert "s3cr3t" not in (home / "logs" / "tasks" / f"{TASK_ID}.jsonl").read_text()
+    assert "s3cr3t" not in (home / "logs" / "tasks" / f"{TASK_ID}.jsonl").read_text(
+        encoding="utf-8"
+    )

@@ -69,7 +69,7 @@ class Harness:
 
 
 def audit(home):
-    lines = (home / "logs" / "audit.jsonl").read_text().splitlines()
+    lines = (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
     return [(line["tool"], line["verdict"], line["rule"]) for line in map(json.loads, lines)]
 
 
@@ -80,7 +80,7 @@ async def test_policy_edit_applies_to_next_call_without_restart(tmp_path):
 
     async with Harness(home, chat, worker) as harness:
         await harness.turn("uno", 1)
-        (home / POLICY).write_text(NO_READ)
+        (home / POLICY).write_text(NO_READ, encoding="utf-8")
         await harness.changes.push(home / POLICY)
         await harness.turn("dos", 2)
 
@@ -96,7 +96,7 @@ async def test_invalid_policy_published_and_previous_kept(tmp_path):
     worker = FakeModelEngine([READ, Final(structured=DONE)])
 
     async with Harness(home, chat, worker) as harness:
-        (home / POLICY).write_text("default: [roto\n")
+        (home / POLICY).write_text("default: [roto\n", encoding="utf-8")
         await harness.changes.push(home / POLICY)
         await harness.turn("uno", 1)
 
@@ -114,11 +114,13 @@ async def test_tool_json_change_used_by_next_task_and_turn(tmp_path):
         await harness.turn("uno", 1)
         first_offer = list(worker.offered)
         tool_json = home / VIERNES_TOOLS
-        data = json.loads(tool_json.read_text())
+        data = json.loads(tool_json.read_text(encoding="utf-8"))
         data["mcpServers"]["notas"] = fake_fs_entry(str(notes))
-        tool_json.write_text(json.dumps(data))
+        tool_json.write_text(json.dumps(data), encoding="utf-8")
         jarvis_tools = home / "agents/jarvis/tool/tool.json"
-        jarvis_tools.write_text(json.dumps({"mcpServers": {}, "native": ["read_skill"]}))
+        jarvis_tools.write_text(
+            json.dumps({"mcpServers": {}, "native": ["read_skill"]}), encoding="utf-8"
+        )
         await harness.changes.push(tool_json, jarvis_tools)
         await harness.until(
             lambda: any(

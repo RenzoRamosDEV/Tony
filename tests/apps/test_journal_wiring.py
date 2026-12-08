@@ -84,4 +84,6 @@ def test_run_keeps_the_pre_image_of_an_overwritten_file(tmp_path):
 
     assert result.exit_code == 0
     (call_id,) = states_on_disk(home)
-    assert (home / "memory" / "undo" / call_id).read_text() == "# Nota A\nComprar pan."
+    assert (home / "memory" / "undo" / call_id).read_text(
+        encoding="utf-8"
+    ) == "# Nota A\nComprar pan."

@@ -62,7 +62,10 @@ def test_unknown_agent_names_folder_and_prints_no_result(home):
 
 def test_invalid_definition_prints_file_and_field(home):
     agent_md = home / "agents" / "viernes" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: worker", "role: helper"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: worker", "role: helper"),
+        encoding="utf-8",
+    )
 
     result, _ = invoke(home, "run", "viernes", "x")
 
@@ -73,7 +76,10 @@ def test_invalid_definition_prints_file_and_field(home):
 
 def test_non_worker_agent_exits_non_zero(home):
     agent_md = home / "agents" / "viernes" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: worker", "role: front"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: worker", "role: front"),
+        encoding="utf-8",
+    )
 
     result, _ = invoke(home, "run", "viernes", "hola")
 

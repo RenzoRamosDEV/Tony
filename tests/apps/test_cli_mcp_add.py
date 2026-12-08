@@ -20,7 +20,7 @@ def mcp(home, *args):
 
 
 def servers(home, file=FILE):
-    return json.loads((home / file).read_text())["mcpServers"]
+    return json.loads((home / file).read_text(encoding="utf-8"))["mcpServers"]
 
 
 def test_stdio_entry_with_args_and_env(home):

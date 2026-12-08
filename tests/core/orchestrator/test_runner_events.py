@@ -58,7 +58,7 @@ def without_ts(events):
 
 def log_events(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def read_one(home, published):
@@ -103,7 +103,7 @@ async def test_events_match_golden_file(tmp_path):
 
     await read_one(home, published)
 
-    expected = [json.loads(line) for line in GOLDEN.read_text().splitlines()]
+    expected = [json.loads(line) for line in GOLDEN.read_text(encoding="utf-8").splitlines()]
     assert without_ts(published) == without_ts(expected)
     assert {event["ts"] for event in published} == {FIXED.isoformat()}
 
@@ -161,7 +161,7 @@ async def test_user_cancel_during_a_confirmation_does_not_run_the_tool(tmp_path)
 async def test_publishing_masks_env_file_secrets(tmp_path):
     home, _ = make_viernes_home(tmp_path)
     (home / "config").mkdir()
-    (home / "config" / ".env").write_text("SECRET_WORD=s3cr3t\n")
+    (home / "config" / ".env").write_text("SECRET_WORD=s3cr3t\n", encoding="utf-8")
     published = []
     engine = FakeModelEngine([Final(structured={**OK, "resumen": "dice s3cr3t"})])
 

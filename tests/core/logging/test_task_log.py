@@ -17,7 +17,7 @@ def fixed_clock():
 
 
 def read_lines(path):
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_task_id_is_32_lowercase_hex():
@@ -47,7 +47,7 @@ def test_appends_one_json_object_per_line_matching_golden(tmp_path):
         {"type": "tool_result", "content": "token=s3cr3t ok", "nested": {"list": ["s3cr3t", 1]}}
     )
 
-    assert log.path.read_text() == GOLDEN.read_text()
+    assert log.path.read_text(encoding="utf-8") == GOLDEN.read_text(encoding="utf-8")
 
 
 def test_appends_to_existing_file(tmp_path):

@@ -59,7 +59,10 @@ async def test_server_skill_and_rule_added_in_one_running_session(tmp_path):
     assert result.exit_code == 0, result.output
     write_skill(home, "resumir", "Resume notas en tres viñetas")
     policy = home / "agents/edith/policy.yaml"
-    policy.write_text(policy.read_text().replace("rules:\n", f"rules:\n{NOTAS_RULE}", 1))
+    policy.write_text(
+        policy.read_text(encoding="utf-8").replace("rules:\n", f"rules:\n{NOTAS_RULE}", 1),
+        encoding="utf-8",
+    )
     await changes.push(home / "agents/viernes/tool/tool.json", policy)
 
     runtime.submit({"type": "send_message", "text": "Lee a.md"})
@@ -70,7 +73,10 @@ async def test_server_skill_and_rule_added_in_one_running_session(tmp_path):
     assert "- resumir: Resume notas en tres viñetas" in worker.spec.system_prompt
     assert "notas.read_file" in worker.offered
     assert worker.replies[0].text == "# Nota A\nComprar pan."
-    audit = [json.loads(line) for line in (home / "logs/audit.jsonl").read_text().splitlines()]
+    audit = [
+        json.loads(line)
+        for line in (home / "logs/audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert [(line["tool"], line["verdict"], line["rule"]) for line in audit] == [
         ("notas.read_file", "allow", "notas-allow")
     ]

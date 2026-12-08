@@ -81,10 +81,10 @@ async def test_secret_is_masked_in_reply_and_log(tmp_path):
         reply = await proxy.call("fs.echo_env", {"name": "TOKEN"})
 
     assert reply.text == "***"
-    lines = [json.loads(line) for line in log.path.read_text().splitlines()]
+    lines = [json.loads(line) for line in log.path.read_text(encoding="utf-8").splitlines()]
     result = next(line for line in lines if line["type"] == "tool_result")
     assert result["content"] == "***"
-    assert "s3cr3t" not in log.path.read_text()
+    assert "s3cr3t" not in log.path.read_text(encoding="utf-8")
 
 
 async def test_secret_is_masked_even_with_list_sink():

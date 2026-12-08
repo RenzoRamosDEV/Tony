@@ -27,7 +27,7 @@ def test_due_routine_runs_during_chat_without_printing_its_result(tmp_path):
     assert "RESULTADO-SECRETO-RUTINA" not in result.stdout
     assert worker.request.objetivo == "resume mis notas"
     (log,) = (home / "logs" / "tasks").glob("*.jsonl")
-    assert json.loads(log.read_text().splitlines()[0])["origin"] == "routine"
+    assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["origin"] == "routine"
 
 
 def test_routine_stays_queued_while_the_session_is_locked(tmp_path):

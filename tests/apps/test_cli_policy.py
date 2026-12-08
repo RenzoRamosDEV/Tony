@@ -121,7 +121,7 @@ def test_revoke_of_a_shipped_rule_exits_1(home):
 
 def write_cases(home, items):
     path = home / "cases.json"
-    path.write_text(json.dumps(items))
+    path.write_text(json.dumps(items), encoding="utf-8")
     return str(path)
 
 

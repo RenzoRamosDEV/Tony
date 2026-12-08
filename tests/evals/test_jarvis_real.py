@@ -24,8 +24,8 @@ async def test_jarvis_delegates_a_listing_and_answers_in_spanish(tmp_path):
         pytest.skip("npx is required for @modelcontextprotocol/server-filesystem")
     home, notes = tmp_path / "home", tmp_path / "notas"
     notes.mkdir()
-    (notes / "compra.md").write_text("# Lista de la compra\n- pan\n")
-    (notes / "viaje.md").write_text("# Viaje\n- billetes\n")
+    (notes / "compra.md").write_text("# Lista de la compra\n- pan\n", encoding="utf-8")
+    (notes / "viaje.md").write_text("# Viaje\n- billetes\n", encoding="utf-8")
     for name in ("jarvis", "edith"):
         shutil.copytree(REPO / "agents" / name, home / "agents" / name)
     viernes = home / "agents" / "viernes"
@@ -35,7 +35,9 @@ async def test_jarvis_delegates_a_listing_and_answers_in_spanish(tmp_path):
         "command": "npx",
         "args": ["-y", "@modelcontextprotocol/server-filesystem", str(notes)],
     }
-    (viernes / "tool" / "tool.json").write_text(json.dumps({"mcpServers": {"filesystem": server}}))
+    (viernes / "tool" / "tool.json").write_text(
+        json.dumps({"mcpServers": {"filesystem": server}}), encoding="utf-8"
+    )
     published = []
     config = load_config(home)
     history = HistoryStore(home, SecretMasker())

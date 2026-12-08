@@ -23,13 +23,16 @@ def write_skill(
     folder = home / agent / "skills" / name
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: {description}\n---\n{body}\n"
+        f"---\nname: {name}\ndescription: {description}\n---\n{body}\n", encoding="utf-8"
     )
 
 
 def set_native(home: Path, agent: str, native: list[str]) -> None:
     path = home / "agents" / agent / "tool" / "tool.json"
-    path.write_text(json.dumps({**json.loads(path.read_text()), "native": native}))
+    path.write_text(
+        json.dumps({**json.loads(path.read_text(encoding="utf-8")), "native": native}),
+        encoding="utf-8",
+    )
 
 
 def write_subagent(
@@ -42,8 +45,10 @@ def write_subagent(
 ) -> Path:
     folder = home / "agents" / parent / "subagents" / name
     (folder / "tool").mkdir(parents=True, exist_ok=True)
-    (folder / "agent.md").write_text(SUBAGENT_MD.format(name=name, description=description))
+    (folder / "agent.md").write_text(
+        SUBAGENT_MD.format(name=name, description=description), encoding="utf-8"
+    )
     (folder / "tool" / "tool.json").write_text(
-        json.dumps({"mcpServers": servers or {}, "native": native or []})
+        json.dumps({"mcpServers": servers or {}, "native": native or []}), encoding="utf-8"
     )
     return folder

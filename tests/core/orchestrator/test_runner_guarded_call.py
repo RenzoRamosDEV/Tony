@@ -32,7 +32,7 @@ def deps_for(home, **overrides):
 
 def task_log(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_runs_the_tool_through_the_guard_with_a_task_log_and_journal(tmp_path):
@@ -49,7 +49,7 @@ async def test_runs_the_tool_through_the_guard_with_a_task_log_and_journal(tmp_p
     )
 
     assert not reply.is_error
-    assert (notes / "a.md").read_text() == "revertido"
+    assert (notes / "a.md").read_text(encoding="utf-8") == "revertido"
     assert len(confirmer.requests) == 1
     assert recorder.rows["call-1"]["tool"] == "filesystem.write_file"
     assert recorder.states() == ["prepared", "dispatched", "succeeded"]
@@ -76,7 +76,7 @@ async def test_guard_denial_blocks_the_write(tmp_path):
     )
 
     assert reply.is_error
-    assert (notes / "a.md").read_text() == "# Nota A\nComprar pan."
+    assert (notes / "a.md").read_text(encoding="utf-8") == "# Nota A\nComprar pan."
     assert task_log(home)[-1]["outcome"] == "error"
 
 
@@ -93,7 +93,7 @@ async def test_declined_confirmation_writes_nothing(tmp_path):
     )
 
     assert reply.is_error
-    assert (notes / "a.md").read_text() == "# Nota A\nComprar pan."
+    assert (notes / "a.md").read_text(encoding="utf-8") == "# Nota A\nComprar pan."
 
 
 async def test_the_call_gets_its_own_pre_image(tmp_path):

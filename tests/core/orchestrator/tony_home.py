@@ -13,4 +13,4 @@ def make_tony_home(tmp_path: Path, **options) -> tuple[Path, Path]:
 
 def set_config(home: Path, text: str) -> None:
     (home / "config").mkdir(exist_ok=True)
-    (home / "config" / "tony.yaml").write_text(text)
+    (home / "config" / "tony.yaml").write_text(text, encoding="utf-8")

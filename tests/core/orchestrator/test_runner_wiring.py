@@ -26,7 +26,7 @@ def deps_for(home, engine, **overrides):
 
 def log_lines(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_engine_receives_the_worker_spec(tmp_path):
@@ -44,9 +44,12 @@ async def test_declared_native_tools_are_offered_and_run(tmp_path):
 
     home, _ = make_viernes_home(tmp_path)
     tool_json = home / "agents" / "viernes" / "tool" / "tool.json"
-    tool_json.write_text(json.dumps({**json.loads(tool_json.read_text()), "native": ["now"]}))
+    tool_json.write_text(
+        json.dumps({**json.loads(tool_json.read_text(encoding="utf-8")), "native": ["now"]}),
+        encoding="utf-8",
+    )
     policy = "default: allow\n"
-    (home / "agents" / "edith" / "policy.yaml").write_text(policy)
+    (home / "agents" / "edith" / "policy.yaml").write_text(policy, encoding="utf-8")
     engine = FakeModelEngine([CallTool("tony.now", {}), Final(structured=OK)])
     scopes = []
 
@@ -65,7 +68,10 @@ async def test_declared_native_tools_are_offered_and_run(tmp_path):
 async def test_non_worker_error_names_the_role(tmp_path):
     home, _ = make_viernes_home(tmp_path)
     agent_md = home / "agents" / "viernes" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: worker", "role: front"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: worker", "role: front"),
+        encoding="utf-8",
+    )
 
     with pytest.raises(NotWorkerError) as info:
         await run_task("viernes", REQUEST, deps_for(home, FakeModelEngine([])))
@@ -76,7 +82,7 @@ async def test_non_worker_error_names_the_role(tmp_path):
 async def test_task_log_masks_env_secrets_in_args_and_uses_the_clock(tmp_path):
     home, _ = make_viernes_home(tmp_path)
     (home / "config").mkdir()
-    (home / "config" / ".env").write_text("GITHUB_TOKEN=s3cr3t\n")
+    (home / "config" / ".env").write_text("GITHUB_TOKEN=s3cr3t\n", encoding="utf-8")
     engine = FakeModelEngine(
         [CallTool("filesystem.read_file", {"path": "s3cr3t.md"}), Final(structured=OK)]
     )
@@ -94,7 +100,9 @@ async def test_server_stderr_logged_under_logs_mcp(tmp_path):
 
     await run_task("viernes", REQUEST, deps_for(home, FakeModelEngine([Final(structured=OK)])))
 
-    assert "fake filesystem server" in (home / "logs" / "mcp" / "filesystem.log").read_text()
+    assert "fake filesystem server" in (home / "logs" / "mcp" / "filesystem.log").read_text(
+        encoding="utf-8"
+    )
 
 
 async def test_engine_error_without_message_uses_its_type(tmp_path):
@@ -124,5 +132,8 @@ async def test_edith_uses_injected_clocks_for_audit(tmp_path):
 
     await run_task("viernes", REQUEST, deps)
 
-    [line] = [json.loads(raw) for raw in (home / "logs" / "audit.jsonl").read_text().splitlines()]
+    [line] = [
+        json.loads(raw)
+        for raw in (home / "logs" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert (line["ts"], line["duration_ms"]) == ("2026-11-01T08:30:00Z", 2500)

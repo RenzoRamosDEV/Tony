@@ -21,7 +21,7 @@ def summarize(replies):
 
 def read_log(home):
     path = home / "logs" / "tasks" / f"{TASK_ID}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_viernes_uses_two_tools_offline(tmp_path):

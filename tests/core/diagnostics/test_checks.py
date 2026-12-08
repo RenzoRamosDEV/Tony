@@ -17,7 +17,7 @@ def build_home(tmp_path, servers=None):
     for agent in ("jarvis", "viernes", "edith"):
         shutil.copytree(REPO / "agents" / agent, home / "agents" / agent)
     (home / "agents" / "viernes" / "tool" / "tool.json").write_text(
-        json.dumps({"mcpServers": servers or {}})
+        json.dumps({"mcpServers": servers or {}}), encoding="utf-8"
     )
     return home
 
@@ -63,7 +63,7 @@ def test_missing_tony_yaml_is_fine_because_defaults_apply(tmp_path):
 def test_invalid_tony_yaml_fails_and_other_checks_still_run(tmp_path):
     home = build_home(tmp_path)
     (home / "config").mkdir()
-    (home / "config" / "tony.yaml").write_text("front: [unclosed\n")
+    (home / "config" / "tony.yaml").write_text("front: [unclosed\n", encoding="utf-8")
 
     checks = run(home)
 
@@ -74,7 +74,7 @@ def test_invalid_tony_yaml_fails_and_other_checks_still_run(tmp_path):
 
 def test_broken_tool_json_fails_naming_the_file_and_the_rest_still_runs(tmp_path):
     home = build_home(tmp_path)
-    (home / "agents" / "viernes" / "tool" / "tool.json").write_text("{not json")
+    (home / "agents" / "viernes" / "tool" / "tool.json").write_text("{not json", encoding="utf-8")
 
     checks = run(home)
 
@@ -87,8 +87,8 @@ def test_broken_tool_json_fails_naming_the_file_and_the_rest_still_runs(tmp_path
 
 def test_broken_agent_md_and_policy_yaml_fail_independently(tmp_path):
     home = build_home(tmp_path)
-    (home / "agents" / "jarvis" / "agent.md").write_text("no frontmatter")
-    (home / "agents" / "edith" / "policy.yaml").write_text("- not a mapping\n")
+    (home / "agents" / "jarvis" / "agent.md").write_text("no frontmatter", encoding="utf-8")
+    (home / "agents" / "edith" / "policy.yaml").write_text("- not a mapping\n", encoding="utf-8")
 
     checks = run(home)
 
@@ -101,7 +101,7 @@ def test_subagent_definitions_are_checked(tmp_path):
     home = build_home(tmp_path)
     sub = home / "agents" / "viernes" / "subagents" / "x"
     sub.mkdir(parents=True)
-    (sub / "agent.md").write_text("broken")
+    (sub / "agent.md").write_text("broken", encoding="utf-8")
 
     checks = run(home)
 
@@ -112,7 +112,7 @@ def test_a_policy_file_in_a_subagent_folder_is_not_checked(tmp_path):
     home = build_home(tmp_path)
     sub = home / "agents" / "viernes" / "subagents" / "x"
     sub.mkdir(parents=True)
-    (sub / "policy.yaml").write_text("- junk\n")
+    (sub / "policy.yaml").write_text("- junk\n", encoding="utf-8")
 
     names = {check.name for check in run(home)}
 
@@ -122,7 +122,7 @@ def test_a_policy_file_in_a_subagent_folder_is_not_checked(tmp_path):
 def test_hints_are_single_lines(tmp_path):
     home = build_home(tmp_path)
     (home / "config").mkdir()
-    (home / "config" / "tony.yaml").write_text("front: [unclosed\nother: 1\n")
+    (home / "config" / "tony.yaml").write_text("front: [unclosed\nother: 1\n", encoding="utf-8")
 
     checks = run(home)
 
@@ -197,7 +197,7 @@ def test_placeholders_in_url_and_headers_are_checked(tmp_path):
 def test_variables_from_the_env_file_resolve(tmp_path):
     home = build_home(tmp_path, {"gmail": {"command": "npx", "env": {"T": "${GMAIL_TOKEN}"}}})
     (home / "config").mkdir()
-    (home / "config" / ".env").write_text("GMAIL_TOKEN=abc\n")
+    (home / "config" / ".env").write_text("GMAIL_TOKEN=abc\n", encoding="utf-8")
 
     assert row(run(home), "vars:viernes/gmail").status == "ok"
 

@@ -15,7 +15,7 @@ def test_real_model():
 
 @pytest.fixture
 def evals_project(pytester):
-    pytester.makeconftest(CONFTEST.read_text())
+    pytester.makeconftest(CONFTEST.read_text(encoding="utf-8"))
     pytester.makepyfile(EVALS_TEST)
     return pytester
 

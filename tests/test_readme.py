@@ -52,3 +52,11 @@ def test_flatpak_section_explains_the_sandbox_switches():
 
 def test_the_native_unlock_menu_is_gone():
     assert "Desbloquear Edith" not in README
+
+
+def test_windows_section_covers_install_and_differences():
+    text = section("Windows")
+    assert "uv sync --extra voice --extra desktop" in text and "uv run tony doctor" in text
+    assert "$env:TONY_HOME" in text
+    assert "mpv" in text and "yt-dlp" in text
+    assert "named pipes" in text and "X11" in text and "0600" in text

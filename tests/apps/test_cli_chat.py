@@ -194,7 +194,10 @@ def test_line_after_a_confirmation_timeout_goes_to_the_front_agent(tmp_path):
 def test_invalid_agent_fails_at_start(tmp_path):
     home = home_with(tmp_path)
     agent_md = home / "agents" / "jarvis" / "agent.md"
-    agent_md.write_text(agent_md.read_text().replace("role: front", "role: helper"))
+    agent_md.write_text(
+        agent_md.read_text(encoding="utf-8").replace("role: front", "role: helper"),
+        encoding="utf-8",
+    )
 
     result, _ = invoke(home, paced("Hola"), FakeChatEngine())
 
@@ -211,7 +214,7 @@ def audit_rules(home):
     path = home / "logs" / "audit.jsonl"
     if not path.exists():
         return []
-    return [json.loads(line)["rule"] for line in path.read_text().splitlines()]
+    return [json.loads(line)["rule"] for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_policy_edit_applies_to_the_next_call_in_chat(tmp_path):
@@ -220,7 +223,7 @@ def test_policy_edit_applies_to_the_next_call_in_chat(tmp_path):
     policy = home / "agents" / "edith" / "policy.yaml"
 
     def edit_policy():
-        policy.write_text(NO_READ_POLICY)
+        policy.write_text(NO_READ_POLICY, encoding="utf-8")
         changes.push_from_thread(policy)
         return True
 
@@ -264,14 +267,15 @@ def test_invalid_edits_keep_the_previous_config_in_chat(tmp_path):
     home = home_with(tmp_path)
     tool_json = home / "agents" / "viernes" / "tool" / "tool.json"
     tool_json.write_text(
-        json.dumps({**json.loads(tool_json.read_text()), "native": ["read_skill"]})
+        json.dumps({**json.loads(tool_json.read_text(encoding="utf-8")), "native": ["read_skill"]}),
+        encoding="utf-8",
     )
     changes = FakeChanges()
     policy = home / "agents" / "edith" / "policy.yaml"
 
     def break_files():
-        policy.write_text("default: [roto\n")
-        tool_json.write_text('{"mcpServers": {}, "confirm": []}')
+        policy.write_text("default: [roto\n", encoding="utf-8")
+        tool_json.write_text('{"mcpServers": {}, "confirm": []}', encoding="utf-8")
         changes.push_from_thread(policy, tool_json)
         return True
 

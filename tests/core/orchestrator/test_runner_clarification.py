@@ -103,7 +103,7 @@ async def test_request_ids_are_unique_per_question(tmp_path):
 async def test_question_and_options_are_masked_before_asking(tmp_path):
     home, _ = make_home(tmp_path)
     (home / "config").mkdir(exist_ok=True)
-    (home / "config" / ".env").write_text("TOKEN=s3cr3t-value\n")
+    (home / "config" / ".env").write_text("TOKEN=s3cr3t-value\n", encoding="utf-8")
     clarifier = FakeClarifier(["x"])
     ask = CallTool("tony.ask_user", {"question": "¿s3cr3t-value?", "options": ["s3cr3t-value"]})
 
