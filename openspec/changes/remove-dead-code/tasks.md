@@ -114,15 +114,15 @@ TD-4 (`docs/diagrams/*.png`) and TD-5 (audio-settings notes under `docs/superpow
 
 ## 12. Final verification
 
-- [ ] 12.1 `npm --prefix tony/apps/desktop/web test`, `npm --prefix tony/apps/desktop/web run lint` and `npm --prefix tony/apps/desktop/web run build` pass
-- [ ] 12.2 `uv run ruff check` passes
-- [ ] 12.3 Run the Python suite in chunks:
+- [x] 12.1 `npm --prefix tony/apps/desktop/web test`, `npm --prefix tony/apps/desktop/web run lint` and `npm --prefix tony/apps/desktop/web run build` pass
+- [x] 12.2 `uv run ruff check` passes
+- [x] 12.3 Run the Python suite in chunks:
   - `uv run pytest -q -p no:cacheprovider tests/apps`
   - `uv run pytest -q -p no:cacheprovider tests/core`
   - `uv run pytest -q -p no:cacheprovider tests/fakes tests/voice tests/test_*.py`
   - All pass, apart from the known unrelated failures `tests/core/voice/test_loader.py::test_build_engines_passes_device_settings_through` and the `test_optional_imports` extras failure if they appear. Report those explicitly.
-- [ ] 12.4 With a fresh build, run `uv run pytest -q -p no:cacheprovider -m web tests/apps/desktop/test_web_page.py` (skipped without a display/build). It passes or is skipped, with the reason recorded
-- [ ] 12.5 `openspec validate remove-dead-code --strict` passes
+- [x] 12.4 With a fresh build, run `uv run pytest -q -p no:cacheprovider -m web tests/apps/desktop/test_web_page.py` (skipped without a display/build). It passes or is skipped, with the reason recorded
+- [x] 12.5 `openspec validate remove-dead-code --strict` passes
 
 ## Workflow follow-up
 
