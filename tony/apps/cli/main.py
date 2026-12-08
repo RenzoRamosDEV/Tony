@@ -31,9 +31,8 @@ from tony.apps.cli.shared import (
 )
 from tony.core.clarification.cli import CliClarifier
 from tony.core.config.errors import DefinitionError
-from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import ChangeStream
-from tony.core.config.secrets import ENV_FILE, SECRET_NAME, load_variables, resolve_home
+from tony.core.config.secrets import ENV_FILE, SECRET_NAME, load_variables, masker_for, resolve_home
 from tony.core.config.settings import load_config
 from tony.core.config.watcher import watch_config
 from tony.core.diagnostics.checks import Check, run_checks
@@ -67,7 +66,7 @@ from tony.core.memory.undo import UndoStore
 from tony.core.orchestrator.agents import AgentSlots, resolve_slots
 from tony.core.orchestrator.claude_engine import ClaudeEngine
 from tony.core.orchestrator.natives import NATIVE_TOOLS
-from tony.core.orchestrator.ports import ChatEngine, ModelEngine
+from tony.core.orchestrator.ports import ChatEngine, DiscardSink, ModelEngine
 from tony.core.orchestrator.runner import NotWorkerError, RunDeps, WordingFactory, run_task
 
 EDITH_PREFIX = "Edith: "
@@ -459,7 +458,7 @@ class UsageError(Exception):
 @contextmanager
 def open_history(root: Path) -> Iterator[HistoryStore]:
     variables = load_variables(root, os.environ)
-    history = HistoryStore(root, SecretMasker(variables.env_file_values.values()))
+    history = HistoryStore(root, masker_for(variables))
     try:
         yield history
     finally:
@@ -545,22 +544,17 @@ def _existing_agent(root: Path, key: str) -> str:
     return key
 
 
-class _Discard:
-    def emit(self, event: dict[str, Any]) -> None:
-        return None
-
-
 async def server_rows(root: Path, specs: dict[str, ToolSpec]) -> list[tuple[str, ...]]:
     """One row per declared server: connected, listed and closed one agent at a time."""
     variables = load_variables(root, os.environ)
-    masker = SecretMasker(variables.env_file_values.values())
+    masker = masker_for(variables)
     body: list[tuple[str, ...]] = []
     for key, spec in specs.items():
         async with McpManager(
             spec.model_copy(update={"native": []}),
             variables=variables,
             masker=masker,
-            sink=_Discard(),
+            sink=DiscardSink(),
             log_dir=root / "logs" / "mcp",
         ) as manager:
             counts = Counter(tool.server for tool in manager.tools)

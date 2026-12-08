@@ -9,9 +9,8 @@ from typing import Any
 
 from tony.core.automation.host import RunningScheduler, start_scheduler
 from tony.core.clarification.broker import ClarificationBroker
-from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import ChangeStream, live_config
-from tony.core.config.secrets import load_variables
+from tony.core.config.secrets import load_variables, masker_for
 from tony.core.config.settings import VoiceSettings, load_config
 from tony.core.config.watcher import watch_config
 from tony.core.events import core_events
@@ -148,7 +147,7 @@ class CoreRuntime:
             return
         self._config = config
         variables = load_variables(self._root, self._environ)
-        masker = SecretMasker(variables.env_file_values.values())
+        masker = masker_for(variables)
         ui_publish = MaskingPublisher(masker, self._publish)
         self._publish = ui_publish if self.voice is None else _fan_out(ui_publish, self.voice)
         self.broker = ConfirmationBroker(self._root, config.guard, self._publish)

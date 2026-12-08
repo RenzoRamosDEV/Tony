@@ -95,15 +95,15 @@ Conventions:
 
 ## 10. refactor(core): consolidate duplicated helpers (CO-8 to CO-11)
 
-- [ ] 10.1 Red: write `tests/core/test_clock.py` for `tony.core.clock.utc_stamp`. Golden cases: an aware non-UTC datetime gives `"2026-01-02T03:04:05.000006+00:00"`, and microseconds are always present. Verify it fails
-- [ ] 10.2 Green: create `tony/core/clock.py` with `utc_stamp`, and replace `_stamp` in `automation/store.py` and `memory/actions.py`. Verify `uv run pytest -q -p no:cacheprovider tests/core/test_clock.py tests/core/automation tests/core/memory` passes
-- [ ] 10.3 Red: write a test for `capped(text, limit)` in `tests/core/guard/test_audit_log.py` covering boundary values `limit-1`, `limit`, `limit+1` and the empty string. Then show that `args_preview` (limit 200) and the preview field limit both still cap exactly as before. Verify it fails
-- [ ] 10.4 Green: add `capped` to `guard/audit.py`, use it in `args_preview`, and replace `previews._capped`. Verify `uv run pytest -q -p no:cacheprovider tests/core/guard` passes
-- [ ] 10.5 Red: write a test that `orchestrator.ports.DiscardSink().emit({...})` returns `None` and satisfies the `EventSink` protocol. Verify it fails
-- [ ] 10.6 Green: add `DiscardSink` to `orchestrator/ports.py` and replace `_Discard` in `cli/main.py` and `config/reload.py`. Verify `uv run pytest -q -p no:cacheprovider tests/core/config tests/apps/test_cli_mcp_list.py tests/apps/test_cli_doctor.py` passes
-- [ ] 10.7 Red: write a test in `tests/core/config/` that `masker_for(variables)` masks exactly the `env_file_values` (one secret masked, a process-env-only value not masked), matching the old expression. Verify it fails
-- [ ] 10.8 Green: add `masker_for` to `config/secrets.py` and replace the 9 copies (`cli/chat.py`, `cli/main.py` ×2, `cli/shared.py` ×2, `config/reload.py`, `orchestrator/conversation.py`, `orchestrator/runner.py`, `orchestrator/runtime.py`). Verify `git grep -n "SecretMasker(.*env_file_values" -- tony` returns only `masker_for`, and that `uv run pytest -q -p no:cacheprovider tests/core/config tests/apps` passes
-- [ ] 10.9 Mutation: `uv run mutmut run "tony.core.clock*" "tony.core.guard.audit*" "tony.core.config.secrets*"` with a 3-minute cap. Score above 95%, or justify each survivor
+- [x] 10.1 Red: write `tests/core/test_clock.py` for `tony.core.clock.utc_stamp`. Golden cases: an aware non-UTC datetime gives `"2026-01-02T03:04:05.000006+00:00"`, and microseconds are always present. Verify it fails
+- [x] 10.2 Green: create `tony/core/clock.py` with `utc_stamp`, and replace `_stamp` in `automation/store.py` and `memory/actions.py`. Verify `uv run pytest -q -p no:cacheprovider tests/core/test_clock.py tests/core/automation tests/core/memory` passes
+- [x] 10.3 Red: write a test for `capped(text, limit)` in `tests/core/guard/test_audit_log.py` covering boundary values `limit-1`, `limit`, `limit+1` and the empty string. Then show that `args_preview` (limit 200) and the preview field limit both still cap exactly as before. Verify it fails
+- [x] 10.4 Green: add `capped` to `guard/audit.py`, use it in `args_preview`, and replace `previews._capped`. Verify `uv run pytest -q -p no:cacheprovider tests/core/guard` passes
+- [x] 10.5 Red: write a test that `orchestrator.ports.DiscardSink().emit({...})` returns `None` and satisfies the `EventSink` protocol. Verify it fails
+- [x] 10.6 Green: add `DiscardSink` to `orchestrator/ports.py` and replace `_Discard` in `cli/main.py` and `config/reload.py`. Verify `uv run pytest -q -p no:cacheprovider tests/core/config tests/apps/test_cli_mcp_list.py tests/apps/test_cli_doctor.py` passes
+- [x] 10.7 Red: write a test in `tests/core/config/` that `masker_for(variables)` masks exactly the `env_file_values` (one secret masked, a process-env-only value not masked), matching the old expression. Verify it fails
+- [x] 10.8 Green: add `masker_for` to `config/secrets.py` and replace the 9 copies (`cli/chat.py`, `cli/main.py` ×2, `cli/shared.py` ×2, `config/reload.py`, `orchestrator/conversation.py`, `orchestrator/runner.py`, `orchestrator/runtime.py`). Verify `git grep -n "SecretMasker(.*env_file_values" -- tony` returns only `masker_for`, and that `uv run pytest -q -p no:cacheprovider tests/core/config tests/apps` passes
+- [x] 10.9 Mutation: `uv run mutmut run "tony.core.clock*" "tony.core.guard.audit*" "tony.core.config.secrets*"` with a 3-minute cap. Score above 95%, or justify each survivor
 
 ## 11. docs: fix leftovers of the removed desktop UI (TD-6, TD-7)
 

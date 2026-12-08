@@ -6,7 +6,7 @@ import pytest
 
 from tony.core.config.placeholders import SecretMasker
 from tony.core.events.messages import Ruling, ToolCall
-from tony.core.guard.audit import AUDIT_FILE, AuditLog, args_preview
+from tony.core.guard.audit import AUDIT_FILE, ELLIPSIS, AuditLog, args_preview, capped
 
 GOLDEN = Path(__file__).resolve().parents[2] / "golden" / "audit_confirm.jsonl"
 CALL = ToolCall(
@@ -61,6 +61,20 @@ class TestArgsPreview:
         preview = args_preview(args, SecretMasker())
 
         assert preview == (canonical[:200] + "…" if truncated else canonical)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", ""),
+        ("abcd", "abcd"),
+        ("abcde", "abcde"),
+        ("abcdef", "abcde" + ELLIPSIS),
+    ],
+    ids=["empty", "limit-1", "limit", "limit+1"],
+)
+def test_capped_cuts_only_past_the_limit(text, expected):
+    assert capped(text, 5) == expected
 
 
 class TestAuditLog:

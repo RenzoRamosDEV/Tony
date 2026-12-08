@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 from tony.core.config.placeholders import SecretMasker
-from tony.core.guard.audit import ELLIPSIS, canonical_json, mask_args
+from tony.core.guard.audit import canonical_json, capped, mask_args
 
 PREVIEW_FIELD_LIMIT = 2000
 Preview = dict[str, str | int]
@@ -30,7 +30,7 @@ def build_preview(tool: str, args: dict[str, Any], masker: SecretMasker) -> Prev
     """Masked, capped fields the user decides on; the content shown is what will run."""
     fields = _FIELDS_BY_TOOL.get(tool)
     if fields is None:
-        return {"args": _capped(canonical_json(mask_args(args, masker)))}
+        return {"args": capped(canonical_json(mask_args(args, masker)), PREVIEW_FIELD_LIMIT)}
     masked = mask_args(args, masker)
     preview: Preview = {}
     for name in fields:
@@ -39,15 +39,9 @@ def build_preview(tool: str, args: dict[str, Any], masker: SecretMasker) -> Prev
             if size is not None:
                 preview[name] = size
         elif name in masked:
-            preview[name] = _capped(_as_text(masked[name]))
+            preview[name] = capped(_as_text(masked[name]), PREVIEW_FIELD_LIMIT)
     return preview
 
 
 def _as_text(value: Any) -> str:
     return value if isinstance(value, str) else canonical_json(value)
-
-
-def _capped(text: str) -> str:
-    if len(text) > PREVIEW_FIELD_LIMIT:
-        return text[:PREVIEW_FIELD_LIMIT] + ELLIPSIS
-    return text

@@ -15,7 +15,7 @@ from tony.core.clarification.request import ClarificationRequest
 from tony.core.config.errors import DefinitionError
 from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import PolicySource, StaticPolicy, ToolSpecSource
-from tony.core.config.secrets import Variables, load_variables
+from tony.core.config.secrets import Variables, load_variables, masker_for
 from tony.core.config.settings import TonyConfig, load_config
 from tony.core.events import core_events, log_events
 from tony.core.events.core_events import Event, MaskingPublisher, Publisher
@@ -119,7 +119,7 @@ def _prepare_run(agent: AgentDefinition, config: TonyConfig, deps: RunDeps) -> _
     policy = policy_source.current()
     task_id = deps.task_id_factory()
     variables = load_variables(deps.root, deps.environ)
-    masker = SecretMasker(variables.env_file_values.values())
+    masker = masker_for(variables)
     log = JsonlTaskLog(deps.root, task_id, masker=masker, clock=deps.clock)
     publish = MaskingPublisher(masker, deps.publish)
     return _TaskRun(
