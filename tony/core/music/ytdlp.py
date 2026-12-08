@@ -4,18 +4,22 @@ from collections.abc import Callable
 from pathlib import Path
 
 from tony.core.music.ports import MusicError, Track
+from tony.core.platform import IS_WINDOWS
 
 TIMEOUT_SECONDS = 30
 _INSTALL = "yt-dlp no está instalado: instala yt-dlp"
 
 
 def find_ytdlp(
-    which: Callable[[str], str | None] = shutil.which, home: Path | None = None
+    which: Callable[[str], str | None] = shutil.which,
+    home: Path | None = None,
+    *,
+    windows: bool = IS_WINDOWS,
 ) -> str | None:
     found = which("yt-dlp")
     if found:
         return found
-    local = (home or Path.home()) / ".local" / "bin" / "yt-dlp"
+    local = (home or Path.home()) / ".local" / "bin" / ("yt-dlp.exe" if windows else "yt-dlp")
     return str(local) if local.is_file() else None
 
 

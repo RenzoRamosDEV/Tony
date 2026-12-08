@@ -1,10 +1,17 @@
-"""In-process fake of mpv's JSON IPC server on a unix socket (a tiny playlist state machine)."""
+"""In-process fake of mpv's JSON IPC server (a tiny playlist state machine).
+
+It listens where real mpv would: a unix socket on POSIX, a named pipe on Windows.
+"""
 
 import json
+import os
 import re
 import socket
+import sys
 import threading
 from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
 
 
 class FakeMpv:
@@ -17,10 +24,15 @@ class FakeMpv:
         self.position: float | None = 12.5
         self.duration: float | None = 200.0
         self.commands: list[list] = []
+        self.silent = False  # True: read requests and never answer
         self._server: socket.socket | None = None
         self._stopped = threading.Event()
 
     def start(self) -> None:
+        if WINDOWS:
+            self._pipe = _PipeServer(str(self.path))
+            threading.Thread(target=self._accept_pipe, daemon=True).start()
+            return
         self._server = socket.socket(socket.AF_UNIX)
         self._server.bind(str(self.path))
         self._server.listen()
@@ -28,9 +40,20 @@ class FakeMpv:
 
     def close(self) -> None:
         self._stopped.set()
+        if WINDOWS:
+            if getattr(self, "_pipe", None):
+                self._pipe.close()
+            return
         if self._server:
             self._server.close()
         self.path.unlink(missing_ok=True)
+
+    def _accept_pipe(self) -> None:
+        while not self._stopped.is_set():
+            stream = self._pipe.accept()
+            if stream is None or self._stopped.is_set():
+                return
+            threading.Thread(target=self._serve_stream, args=(stream,), daemon=True).start()
 
     @property
     def idle(self) -> bool:
@@ -50,14 +73,26 @@ class FakeMpv:
 
     def _serve(self, client: socket.socket) -> None:
         with client, client.makefile("rwb") as stream:
-            for line in stream:
-                request = json.loads(line)
-                self.commands.append(request["command"])
-                stream.write(b'{"event":"idle"}\n')
-                answer = self._run(request["command"])
-                answer["request_id"] = request.get("request_id", 0)
-                stream.write(json.dumps(answer).encode() + b"\n")
-                stream.flush()
+            self._answer(stream)
+
+    def _serve_stream(self, stream) -> None:
+        with stream:
+            try:
+                self._answer(stream)
+            except OSError:  # the client hung up
+                pass
+
+    def _answer(self, stream) -> None:
+        for line in stream:
+            request = json.loads(line)
+            self.commands.append(request["command"])
+            if self.silent:
+                continue
+            stream.write(b'{"event":"idle"}\n')
+            answer = self._run(request["command"])
+            answer["request_id"] = request.get("request_id", 0)
+            stream.write(json.dumps(answer).encode() + b"\n")
+            stream.flush()
 
     def _run(self, command: list) -> dict:
         name, args = command[0], command[1:]
@@ -123,3 +158,50 @@ class FakeMpv:
         if name not in values or value is None:
             return {"error": "property unavailable"}
         return {"error": "success", "data": value}
+
+
+class _PipeServer:
+    """Accepts clients on a Windows named pipe, one fresh pipe instance per client."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self._closed = False
+        self._next = self._instance()  # the pipe exists as soon as the server starts
+
+    def _instance(self) -> int:
+        import _winapi
+
+        return _winapi.CreateNamedPipe(
+            self.name,
+            _winapi.PIPE_ACCESS_DUPLEX,
+            _winapi.PIPE_WAIT,  # byte type and read mode are 0
+            _winapi.PIPE_UNLIMITED_INSTANCES,
+            65536,
+            65536,
+            0,
+            _winapi.NULL,
+        )
+
+    def accept(self):
+        import _winapi
+        import msvcrt
+
+        handle = self._next
+        try:
+            _winapi.ConnectNamedPipe(handle, False)
+        except OSError as error:
+            if error.winerror != 535:  # ERROR_PIPE_CONNECTED: the client was quicker
+                _winapi.CloseHandle(handle)
+                return None
+        if self._closed:
+            _winapi.CloseHandle(handle)
+            return None
+        self._next = self._instance()
+        return open(msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY), "r+b", buffering=0)
+
+    def close(self) -> None:
+        self._closed = True
+        try:  # wake the thread blocked in ConnectNamedPipe
+            open(self.name, "r+b", buffering=0).close()
+        except OSError:
+            pass

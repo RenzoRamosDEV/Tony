@@ -85,11 +85,21 @@ def test_binary_is_found_on_path_first(tmp_path):
 
     local = tmp_path / ".local" / "bin" / "yt-dlp"
     local.parent.mkdir(parents=True)
-    local.write_text("")
+    local.write_text("", encoding="utf-8")
     local.chmod(0o755)
 
     assert find_ytdlp(which=lambda name: "/usr/bin/yt-dlp", home=tmp_path) == "/usr/bin/yt-dlp"
-    assert find_ytdlp(which=lambda name: None, home=tmp_path) == str(local)
+    assert find_ytdlp(which=lambda name: None, home=tmp_path, windows=False) == str(local)
+
+
+def test_on_windows_the_local_fallback_is_the_exe(tmp_path):
+    from tony.core.music.ytdlp import find_ytdlp
+
+    local = tmp_path / ".local" / "bin" / "yt-dlp.exe"
+    local.parent.mkdir(parents=True)
+    local.write_text("", encoding="utf-8")
+
+    assert find_ytdlp(which=lambda name: None, home=tmp_path, windows=True) == str(local)
 
 
 def test_binary_not_found_anywhere_is_none(tmp_path):
