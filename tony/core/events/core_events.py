@@ -22,7 +22,6 @@ AuthReason = Literal[
     "backoff",
     "idle",
     "cancelled",
-    "locked_by_user",
     "unlocked",
     "not_required",
 ]

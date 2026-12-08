@@ -14,7 +14,6 @@ VALID = [
     {"type": "set_mode", "mode": "both"},
     {"type": "unlock", "pin": "1234"},
     {"type": "unlock", "pin": None},
-    {"type": "lock"},
     {"type": "listen"},
     {"type": "stop_listening"},
 ]
@@ -52,11 +51,12 @@ def test_json_that_is_not_an_object_is_a_page_error(text):
 @pytest.mark.parametrize(
     ("text", "named"),
     [
+        ('{"type": "lock"}', "lock"),
         ('{"type": "list_devices"}', "list_devices"),
         ('{"type": "set_audio_device", "kind": "input", "device": "Mic A"}', "set_audio_device"),
     ],
 )
-def test_removed_device_commands_are_rejected_by_name(text, named):
+def test_removed_commands_are_rejected_by_name(text, named):
     event = rejected(text)
     assert event["source"] == named
     assert named in event["message"]

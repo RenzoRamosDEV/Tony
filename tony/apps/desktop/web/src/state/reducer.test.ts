@@ -167,7 +167,7 @@ describe("PIN view", () => {
     expect(apply(auth("locked", reason)).pin.mode).toBe("prompt");
   });
 
-  it.each(["unlocked", "not_required", "cancelled", "locked_by_user"])("hides for %s", (reason) => {
+  it.each(["unlocked", "not_required", "cancelled"])("hides for %s", (reason) => {
     expect(apply(auth("locked", "start"), auth("locked", reason)).pin.mode).toBe("hidden");
   });
 
@@ -184,7 +184,7 @@ describe("PIN view", () => {
 
   it("can unlock only while locked", () => {
     expect(apply(auth("locked", "cancelled")).pin.canUnlock).toBe(true);
-    expect(apply(auth("unlocked", "unlocked"), auth("locked", "locked_by_user")).pin.canUnlock).toBe(true);
+    expect(apply(auth("unlocked", "unlocked"), auth("locked", "cancelled")).pin.canUnlock).toBe(true);
     expect(apply(auth("unlocked", "unlocked")).pin.canUnlock).toBe(false);
   });
 
@@ -200,7 +200,7 @@ describe("PIN view", () => {
 
   it("keeps the latest auth reason, none before the first auth event", () => {
     expect(initialState().pin.reason).toBeNull();
-    expect(apply(auth("locked", "start"), auth("locked", "locked_by_user")).pin.reason).toBe("locked_by_user");
+    expect(apply(auth("locked", "start"), auth("locked", "cancelled")).pin.reason).toBe("cancelled");
   });
 
   it("cancelling hides the prompt", () => {

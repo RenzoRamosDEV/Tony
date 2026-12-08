@@ -68,13 +68,13 @@ Conventions:
 
 ## 6. refactor(guard): remove the manual lock command (CO-3, FE-2/FE-4 partial)
 
-- [ ] 6.1 Red: in `test_commands.py`, `{"type": "lock"}` raises `InvalidCommand`. In `test_page_protocol.py`, the gate rejects `lock` with an `error` naming `lock` and nothing is accepted. Verify they fail
-- [ ] 6.2 Green:
+- [x] 6.1 Red: in `test_commands.py`, `{"type": "lock"}` raises `InvalidCommand`. In `test_page_protocol.py`, the gate rejects `lock` with an `error` naming `lock` and nothing is accepted. Verify they fail
+- [x] 6.2 Green:
   - Remove `Lock` from `commands.py` and the union, the runtime `Lock` branch and import, `EdithSession.lock()`, and `"locked_by_user"` from `AuthReason` in `core_events.py`.
   - Delete the five `lock` tests in `tests/core/guard/test_session.py` and the `lock` case in `test_runtime.py`.
   - In the web front, remove `{ type: "lock" }` and `{ type: "cancel" }` from `Command` and `"locked_by_user"` from `AuthReason`, and update `reducer.test.ts` and `App.test.tsx` to use `cancelled`/`unlocked` where they used `locked_by_user`.
   - Verify `git grep -n "locked_by_user\|\"lock\"" -- tony tests` returns nothing.
-- [ ] 6.3 Verify `uv run pytest -q -p no:cacheprovider tests/core/guard tests/core/orchestrator/test_commands.py tests/core/orchestrator/test_runtime.py tests/apps/desktop/test_page_protocol.py` passes, and `npm --prefix tony/apps/desktop/web test` and `run lint` pass
+- [x] 6.3 Verify `uv run pytest -q -p no:cacheprovider tests/core/guard tests/core/orchestrator/test_commands.py tests/core/orchestrator/test_runtime.py tests/apps/desktop/test_page_protocol.py` passes, and `npm --prefix tony/apps/desktop/web test` and `run lint` pass
 
 ## 7. chore(config): mark desktop.theme as accepted for compatibility (config decision)
 

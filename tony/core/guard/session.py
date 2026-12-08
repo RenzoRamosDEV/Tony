@@ -87,14 +87,6 @@ class EdithSession:
     def cancel(self) -> AuthStatus:
         return self._lock_conversation_only("cancelled")
 
-    def lock(self) -> AuthStatus:
-        """Relock on the user's request; the returned reason differs, the session is as at start."""
-        if not (self._auth.pin_required and self.unlocked):
-            return self.status
-        self.status = AuthStatus("locked", "start", 0)
-        self._clear_expiry()
-        return AuthStatus("locked", "locked_by_user", 0)
-
     def touch(self) -> AuthStatus | None:
         """Record a user message; relock and return the new status after an idle period."""
         now = self._monotonic()

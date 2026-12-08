@@ -216,7 +216,7 @@ describe("App", () => {
 
   it("a locked session offers «Introducir PIN», which reopens the PIN prompt", async () => {
     const bridge = await mount();
-    bridge.emit({ type: "auth", ts: TS, state: "locked", reason: "locked_by_user", retry_in_s: 0 } as CoreEvent);
+    bridge.emit({ type: "auth", ts: TS, state: "locked", reason: "cancelled", retry_in_s: 0 } as CoreEvent);
 
     fireEvent.click(screen.getByRole("button", { name: "Introducir PIN" }));
 

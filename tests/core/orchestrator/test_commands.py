@@ -9,7 +9,6 @@ from tony.core.orchestrator.commands import (
     InvalidCommand,
     ListConversations,
     Listen,
-    Lock,
     ResumeConversation,
     SendMessage,
     SetMode,
@@ -33,7 +32,6 @@ from tony.core.orchestrator.commands import (
         ({"type": "unlock", "pin": "4821"}, Unlock(pin="4821")),
         ({"type": "unlock", "pin": None}, Unlock(pin=None)),
         ({"type": "stop"}, Stop()),
-        ({"type": "lock"}, Lock()),
         (
             {"type": "send_message", "text": "Hola", "origin": "voice"},
             SendMessage(text="Hola", origin="voice"),
@@ -69,6 +67,7 @@ def test_valid_commands(raw, command):
         ({"type": "delete_conversation"}, "delete_conversation"),
         ({"type": "resume_conversation", "id": 7}, "resume_conversation"),
         ({"type": "list_conversations", "limit": 1}, "list_conversations"),
+        ({"type": "lock"}, "lock"),
         ({"type": "list_devices"}, "list_devices"),
         ({"type": "set_audio_device", "kind": "input", "device": "Mic A"}, "set_audio_device"),
     ],

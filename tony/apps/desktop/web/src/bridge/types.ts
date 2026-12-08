@@ -11,7 +11,6 @@ export type AuthReason =
   | "backoff"
   | "idle"
   | "cancelled"
-  | "locked_by_user"
   | "unlocked"
   | "not_required";
 export type Verdict = "allow" | "confirm" | "deny";
@@ -147,10 +146,8 @@ export type CoreEvent =
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }
   | { type: "confirm"; task_id: string; decision: ConfirmDecision; approval_id?: string }
-  | { type: "cancel" }
   | { type: "set_mode"; mode: ReplyMode }
   | { type: "unlock"; pin: string | null }
-  | { type: "lock" }
   | { type: "listen" }
   | { type: "stop_listening" };
 
