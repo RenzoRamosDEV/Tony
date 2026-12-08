@@ -85,7 +85,11 @@ The page SHALL show a small «Conectar con Google» control in the title bar, co
 
 #### Scenario: Disabled while pending
 - **WHEN** a `google_auth` event with `state: "pending"` arrives
-- **THEN** the control is disabled and its accessible name is «Conectando con Google…» until a `connected` or `failed` event arrives
+- **THEN** the control is disabled and its accessible name is «Conectando con Google…» until a `connected` or `failed` event other than `failed`/`in_progress` arrives
+
+#### Scenario: Rejected second attempt keeps the pending state
+- **WHEN** after `pending`, a `failed` event with reason `in_progress` arrives, and later the first attempt's `connected` event
+- **THEN** the control stays disabled until the `connected` event, and the `in_progress` rejection adds no notice
 
 ### Requirement: Google sign-in result notice
 On a final `google_auth` event the page SHALL add one system notice to the chat, distinct from agent bubbles: «Google conectado» when connected, followed by the services with missing scopes if any; for `failed`, a Spanish message for the reason, and for `not_configured` one naming the missing variables and `config/.env`.

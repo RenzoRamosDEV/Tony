@@ -34,7 +34,7 @@
 ## Decisions
 
 ### D1. Stdlib OAuth flow instead of `google-auth-oauthlib`
-- Choice: `http.server` (loopback listener), `urllib.request` (token/refresh/revoke POSTs), `secrets` + `hashlib` + `base64` (state, PKCE S256), `webbrowser` (browser).
+- Choice: `http.server` (loopback listener, request logging silenced so `?code=…&state=…` never reaches stderr), `urllib.request` (form-encoded token/refresh/revoke POSTs: `grant_type=authorization_code` for the exchange, `grant_type=refresh_token` for the refresh), `secrets` + `hashlib` + `base64` (state, PKCE S256), `webbrowser` (browser).
 - Why: the flow is three HTTP calls plus a one-shot listener (~150 lines); the library would add `google-auth`, `oauthlib`, `requests-oauthlib`, `requests` to a desktop app that otherwise needs none of them, and it hides the exchange behind objects that are harder to fake.
 - Alternative rejected: `google-auth-oauthlib.InstalledAppFlow.run_local_server` — less code, but heavier dependency tree, and its local server/browser are not injectable without monkeypatching.
 
@@ -58,7 +58,7 @@ New package `tony/core/google/`:
 ### D3. File layout under `${HOME}/.config/tony/google/`
 ```
 oauth-client.json                      Calendar + Gmail client file ({"installed": ...})
-calendar/tokens.json                   {"normal": T}
+calendar/tokens.json                   {"normal": T}     (calendar/ is also Calendar's cwd)
 gmail/credentials.json                 T        (gmail/ is also Gmail's cwd)
 gdrive/.gdrive-server-credentials.json T
 connection.json                        {connected_at, scopes, client_fingerprint}
@@ -77,6 +77,12 @@ connection.json                        {connected_at, scopes, client_fingerprint
 - Choice: add `cwd` (stdio only, placeholders resolved at start) to the `tool.json` schema and pass it to `StdioServerParameters` in both the plain and isolated paths; Gmail runs in `google/gmail/`, a directory only Tony writes; connect deletes a stray `gcp-oauth.keys.json` there and status reports one.
 - Alternatives rejected: warning about a stray file in Tony's cwd (does not make it impossible); wrapping Gmail in a shell `cd` command (platform-specific, breaks `stdio_command` on Windows).
 - `tony mcp add` does not gain `--cwd` (not needed by this change).
+- Review follow-up: Calendar also gets a Tony-owned `cwd` (`google/calendar/`), because its legacy migration imports `cwd/.gcp-saved-tokens.json` when its token is missing. Connect deletes stray login material in all three directories (`gmail/gcp-oauth.keys.json`, `gdrive/gcp-oauth.keys.json`, `calendar/.gcp-saved-tokens.json`) and status reports each.
+
+### D5b. Calendar `manage-accounts` denied by the shipped Edith policy
+- `manage-accounts` with `action=add` starts the Calendar package's own OAuth server (listening without a hostname, i.e. on every interface) and returns a URL; it stays exposed even with the package's tool filtering.
+- Choice: the existing mechanism — a shipped `deny` rule `google-calendar.manage-accounts` in `agents/edith/policy.yaml`, placed before the Calendar allow rules. A deny also stops «Permitir siempre» being offered. The previous `user-always/google-calendar.manage-accounts` allow rule in the bundled file is removed, because first-match would let it win.
+- Alternative rejected: a tool-filter field in `tool.json` (new schema surface for one tool).
 
 ### D6. "Restart the Google servers after connect" is satisfied by construction
 - The brief asked the running core to restart the three servers. Observed: no Google server outlives a task (D-Context). The next task starts fresh processes that read the new files, so no restart mechanism is added (YAGNI); the requirement is expressed as "next task uses the new credentials" (`desktop-app` delta).
@@ -96,6 +102,7 @@ connection.json                        {connected_at, scopes, client_fingerprint
 - One event type `google_auth` with a fixed field set (`state`, `reason`, `detail`, `missing_scopes`), nullable fields always present — easy to type in `bridge/types.ts` and to golden-test.
 - Not added to `EventReplay`: a reopened page does not need to re-show a past notice; a pending attempt finishes within 300 s anyway.
 - Page: a small icon button in `TitleBar` (generic account icon plus accessible name; no Google brand asset), and a `notice` message kind in the chat list. No new panel, consistent with the minimal chat layout.
+- A `failed`/`in_progress` event rejects a second command only; the page ignores it for the control state and adds no notice, so the first attempt keeps the control disabled until its own final event.
 - Failure reasons (closed set): `not_configured`, `locked`, `in_progress`, `browser_unavailable`, `denied`, `authorization_failed`, `timeout`, `exchange_failed`, `no_refresh_token`, `write_failed`. `detail` carries missing variable names (space-separated) or Google's `error` code only.
 
 ### D10. Status verifies with a discarded refresh
@@ -107,7 +114,8 @@ connection.json                        {connected_at, scopes, client_fingerprint
 
 ### D12. Atomic private writes, per file
 - `tempfile.mkstemp(dir=target.parent)` → write → `flush`/`fsync` → `os.replace`; directories `0700`, files `0600` via `os.chmod` when `os.name == "posix"`. On Windows the files inherit the user-profile ACL (`%USERPROFILE%\.config\...`), which already excludes other users; no ACL editing.
-- Write order: token files first, then `oauth-client.json`, then `connection.json` last, so `connection.json` present ⇒ the rest was written. A crash mid-way leaves status reporting "not connected" or the old connection, never a half-written file.
+- Write order: delete the existing `connection.json` first, then token files, then `oauth-client.json`, stray-file removal, and `connection.json` last, so `connection.json` present ⇒ the rest was written by the same attempt. A crash mid-way leaves status reporting `incomplete` (token files without `connection.json`), never the old connection over mixed files.
+- Status validates the five files before refreshing (client file shape and id, Calendar `access_token`, Drive integer `expiry_date`, one shared `refresh_token`) and reports `invalid` with the problem, sending nothing.
 
 ### Desktop sequence
 ```mermaid
@@ -138,6 +146,8 @@ sequenceDiagram
 ## Risks / Trade-offs
 
 - [Package internals differ from the public source read] → Calendar and Gmail are pinned to the read versions and Drive gets pinned to `0.2.0`; an implementation task inspects the installed packages' auth files once before wiring and records any difference in this design.
+- [Accepted: cross-process coordination] Routines, other CLI processes and `mcp_probe` server starts are not behind the turn gate; a Drive/Calendar refresh started before a reconnect can write back an older token afterwards. Accepted because it is the same account and client and old refresh tokens stay valid until revoked; no cross-process lock is added.
+- [Accepted: Windows ACLs] Files live under `%USERPROFILE%`, which inherits owner-only ACLs by default; Tony does not inspect or edit ACLs.
 - [CLI `tony google connect` while the desktop runs a task] → cannot be coordinated across processes; README says to reconnect from the desktop control or while no task runs. Worst case: one Drive refresh overwrites with a still-valid older token.
 - [Routine (scheduled) tasks are not behind the turn gate] → same worst case as above; accepted, routines are rare and the window is the few milliseconds of writing.
 - [Testing-mode refresh tokens expire every 7 days] → one-action reconnect, `status` detects expiry; README notes publishing the app to Production as an optional step outside Tony.

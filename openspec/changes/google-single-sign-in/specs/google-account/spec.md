@@ -70,8 +70,15 @@ The listener SHALL accept the first request whose `state` matches, answer it wit
 - **WHEN** no valid callback arrives within 300 seconds (injectable for tests)
 - **THEN** the attempt fails with reason `timeout`, the listener is closed and no file is written
 
+### Requirement: Loopback requests not logged
+The loopback listener SHALL NOT log requests: no request line, query string, code or state reaches stdout, stderr or the logging system.
+
+#### Scenario: Callback requests not logged
+- **WHEN** a valid callback, a wrong-state request and an `error` callback reach the listener
+- **THEN** nothing containing the code, the state or the request query is written to stdout, stderr or the logging system
+
 ### Requirement: Authorization code exchange
-The code SHALL be exchanged at `https://oauth2.googleapis.com/token` with the client id, client secret, code, PKCE verifier and the same redirect URI. A non-success response or a network error SHALL fail the attempt with reason `exchange_failed`, carrying only Google's `error` code when present. A successful response without a `refresh_token` SHALL fail with reason `no_refresh_token`. A failed exchange SHALL write no file.
+The code SHALL be exchanged by a form-encoded POST to `https://oauth2.googleapis.com/token` of exactly `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `client_secret` and the same `redirect_uri`. A failure response or network error SHALL fail with `exchange_failed`, carrying only Google's `error` code if any. A successful response without a `refresh_token` SHALL fail with reason `no_refresh_token`. A failed exchange SHALL write no file.
 
 #### Scenario: Successful exchange
 - **WHEN** the token endpoint answers 200 with `access_token`, `refresh_token`, `expires_in: 3599`, `scope` and `token_type: "Bearer"` at time `T` ms since epoch
@@ -90,7 +97,7 @@ The code SHALL be exchanged at `https://oauth2.googleapis.com/token` with the cl
 - **THEN** the attempt fails with reason `no_refresh_token` and no file is written
 
 ### Requirement: Tony-managed Google credential files
-After a successful exchange Tony SHALL write, under `<HOME>/.config/tony/google/` (`HOME` resolved as for `tool.json` placeholders): `oauth-client.json`, `calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json` and `connection.json`, creating missing directories. It SHALL NOT write a `gcp-oauth.keys.json` anywhere.
+After a successful exchange Tony SHALL first delete an existing `connection.json`, then write, under `<HOME>/.config/tony/google/` (`HOME` resolved as for `tool.json` placeholders): `oauth-client.json`, `calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json` and `connection.json`, creating missing directories. It SHALL NOT write a `gcp-oauth.keys.json` anywhere.
 
 #### Scenario: All files written
 - **WHEN** a connect attempt succeeds and the directory does not exist
@@ -99,6 +106,10 @@ After a successful exchange Tony SHALL write, under `<HOME>/.config/tony/google/
 #### Scenario: Drive cannot start its own login
 - **WHEN** a connect attempt succeeds
 - **THEN** no file named `gcp-oauth.keys.json` exists under `<HOME>/.config/tony/google/`
+
+#### Scenario: Reconnect fails half-way
+- **WHEN** Tony was connected and a new connect attempt fails while writing the token files
+- **THEN** `connection.json` no longer exists, so status reports the connection as incomplete instead of the old connection
 
 ### Requirement: Credential file formats
 `oauth-client.json` SHALL be `{"installed": {"client_id", "client_secret", "redirect_uris": ["http://localhost"]}}`. The token object `T` SHALL be `{access_token, refresh_token, expiry_date, scope, token_type: "Bearer"}` with `expiry_date` in integer milliseconds since epoch. `calendar/tokens.json` SHALL be `{"normal": T}`; the Gmail and Drive files SHALL be `T`. `connection.json` SHALL hold `connected_at`, the granted scopes and a client fingerprint, and no secret.
@@ -126,16 +137,16 @@ Each credential file SHALL be replaced atomically (written to a temporary file i
 - **WHEN** the credential directory cannot be written
 - **THEN** the attempt fails with reason `write_failed` and no temporary file remains
 
-### Requirement: Stray Gmail client file removed
-Because the Gmail server copies a `gcp-oauth.keys.json` found in its working directory over its configured client file, a successful connect SHALL delete `<HOME>/.config/tony/google/gmail/gcp-oauth.keys.json` if it exists, and status SHALL report its presence.
+### Requirement: Stray server login files removed
+A successful connect SHALL delete, under `<HOME>/.config/tony/google/`, the files the servers would pick up as login material — `gmail/gcp-oauth.keys.json` (Gmail copies it over its client file), `gdrive/gcp-oauth.keys.json` (Drive's own login) and `calendar/.gcp-saved-tokens.json` (Calendar's legacy migration) — and status SHALL report each one present.
 
-#### Scenario: Stray file deleted on connect
-- **WHEN** `gmail/gcp-oauth.keys.json` exists and a connect attempt succeeds
-- **THEN** that file no longer exists
+#### Scenario: Stray files deleted on connect
+- **WHEN** `gmail/gcp-oauth.keys.json`, `gdrive/gcp-oauth.keys.json` and `calendar/.gcp-saved-tokens.json` exist and a connect attempt succeeds
+- **THEN** none of them exists afterwards
 
 #### Scenario: Stray file reported
-- **WHEN** `gmail/gcp-oauth.keys.json` exists and status is requested
-- **THEN** status reports the stray file and that it will be removed on the next connect
+- **WHEN** `gdrive/gcp-oauth.keys.json` exists and status is requested
+- **THEN** status reports that stray file and that it will be removed on the next connect
 
 ### Requirement: Partial consent reported
 When Google grants only some of the requested scopes, the connect attempt SHALL still write the files with the granted scopes and SHALL report success together with the missing scopes per service; services with nothing missing SHALL be omitted from that report.
@@ -149,7 +160,7 @@ When Google grants only some of the requested scopes, the connect attempt SHALL 
 - **THEN** the result is connected with an empty missing-scopes report
 
 ### Requirement: Google connection status
-Status SHALL report, from the Tony-managed files: whether Tony is connected (all three token files present with a `refresh_token`), `connected_at`, the granted and missing scopes per service, whether the configured client still matches the fingerprint, and the stray Gmail file. It SHALL verify the refresh token with one refresh request whose new access token is discarded.
+Status SHALL report from the Tony-managed files: connected or not (three token files with a `refresh_token`), `connected_at`, missing scopes per service, whether the client matches the fingerprint, and stray login files. It SHALL verify the refresh token with one form-encoded POST to the token endpoint of exactly `grant_type=refresh_token`, `refresh_token`, `client_id` and `client_secret`, discarding the new access token.
 
 #### Scenario: Not connected
 - **WHEN** `connection.json` or any token file is missing
@@ -170,6 +181,17 @@ Status SHALL report, from the Tony-managed files: whether Tony is connected (all
 #### Scenario: Client changed
 - **WHEN** `GOOGLE_CLIENT_ID` no longer matches the fingerprint stored in `connection.json`
 - **THEN** status reports that the client changed and that a reconnect is required, and sends no refresh request
+
+### Requirement: Google credential files validated before refresh
+Before any request, status SHALL check that `connection.json` exists (otherwise `incomplete` when some token file exists), that `oauth-client.json` is `{"installed": {...}}` with the configured client id, that the Calendar `access_token` is non-empty, that the Drive `expiry_date` is an integer, and that the three token files share one `refresh_token`. A failed check SHALL be reported as `invalid` naming the problem, with no request.
+
+#### Scenario: Incomplete connection
+- **WHEN** token files exist but `connection.json` is missing
+- **THEN** status reports the connection as incomplete, says to reconnect and sends no request
+
+#### Scenario: Invalid files
+- **WHEN** `oauth-client.json` is missing, the Drive `expiry_date` is not an integer, or the Gmail token's `refresh_token` differs from the Calendar one
+- **THEN** status reports the connection as invalid naming that problem, says to reconnect and sends no request
 
 ### Requirement: Google disconnection
 Disconnect SHALL delete the Tony-written files (`oauth-client.json`, the three token files, `connection.json`) that exist and SHALL NOT touch any other file, including the old per-server files. With revocation requested it SHALL first send the refresh token to `https://oauth2.googleapis.com/revoke`; a failed revocation SHALL be reported and the local files SHALL still be deleted.

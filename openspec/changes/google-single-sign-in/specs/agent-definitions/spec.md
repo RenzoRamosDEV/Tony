@@ -44,11 +44,11 @@ Each agent whose role is not `guard` SHALL have `agents/<name>/tool/tool.json` w
 ## ADDED Requirements
 
 ### Requirement: Bundled Google servers use Tony-managed credentials
-The bundled Viernes `tool.json` SHALL declare `google-calendar` (`@cocal/google-calendar-mcp@2.8.1`), `gmail` (`@gongrzhe/server-gmail-autoauth-mcp@1.1.11`) and `gdrive` (`@isaacphi/mcp-gdrive@0.2.0`), all pinned, reading only files under `${HOME}/.config/tony/google/` and the client from `${GOOGLE_CLIENT_ID}` / `${GOOGLE_CLIENT_SECRET}`; `gmail` SHALL run with `cwd` `${HOME}/.config/tony/google/gmail`.
+The bundled Viernes `tool.json` SHALL declare `google-calendar` (`@cocal/google-calendar-mcp@2.8.1`), `gmail` (`@gongrzhe/server-gmail-autoauth-mcp@1.1.11`) and `gdrive` (`@isaacphi/mcp-gdrive@0.2.0`), all pinned, reading only files under `${HOME}/.config/tony/google/` and the client from `${GOOGLE_CLIENT_ID}` / `${GOOGLE_CLIENT_SECRET}`; `google-calendar` SHALL run with `cwd` `${HOME}/.config/tony/google/calendar` and `gmail` with `cwd` `${HOME}/.config/tony/google/gmail`.
 
 #### Scenario: Calendar wiring
 - **WHEN** the bundled `agents/viernes/tool/tool.json` is loaded
-- **THEN** `google-calendar.env` is exactly `{"GOOGLE_OAUTH_CREDENTIALS": "${HOME}/.config/tony/google/oauth-client.json", "GOOGLE_CALENDAR_MCP_TOKEN_PATH": "${HOME}/.config/tony/google/calendar/tokens.json"}`
+- **THEN** `google-calendar.env` is exactly `{"GOOGLE_OAUTH_CREDENTIALS": "${HOME}/.config/tony/google/oauth-client.json", "GOOGLE_CALENDAR_MCP_TOKEN_PATH": "${HOME}/.config/tony/google/calendar/tokens.json"}` and `google-calendar.cwd` is `${HOME}/.config/tony/google/calendar`
 
 #### Scenario: Gmail wiring
 - **WHEN** the bundled `agents/viernes/tool/tool.json` is loaded
