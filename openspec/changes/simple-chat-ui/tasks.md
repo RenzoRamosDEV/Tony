@@ -4,8 +4,8 @@ All front-end commands run from the repo root with `npm --prefix tony/apps/deskt
 
 ## 1. «Tony me habla» toggle
 
-- [ ] 1.1 Red: add `src/components/SpeakToggle.test.tsx` covering, by equivalence class and boundary: checked for `both`, `voice`; unchecked for `text`, `auto`; accessible name «Tony me habla» with `role="switch"`; clicking while `both` sends exactly `{type:"set_mode", mode:"text"}`; clicking while `text` sends exactly `{type:"set_mode", mode:"both"}`; clicking while `auto` sends exactly `{type:"set_mode", mode:"both"}`; clicking never changes the checked state by itself (controlled by `mode`); keyboard Space toggles like a click. Verify: `npm --prefix tony/apps/desktop/web test -- SpeakToggle` fails because the component does not exist
-- [ ] 1.2 Green: implement `src/components/SpeakToggle.tsx` as a native checkbox switch (props `mode`, `onCommand`, rule on iff `mode` is `both` or `voice`, per design decisions 1–2). Verify: `npm --prefix tony/apps/desktop/web test -- SpeakToggle` passes
+- [x] 1.1 Red: add `src/components/SpeakToggle.test.tsx` covering, by equivalence class and boundary: checked for `both`, `voice`; unchecked for `text`, `auto`; accessible name «Tony me habla» with `role="switch"`; clicking while `both` sends exactly `{type:"set_mode", mode:"text"}`; clicking while `text` sends exactly `{type:"set_mode", mode:"both"}`; clicking while `auto` sends exactly `{type:"set_mode", mode:"both"}`; clicking never changes the checked state by itself (controlled by `mode`); keyboard Space toggles like a click. Verify: `npm --prefix tony/apps/desktop/web test -- SpeakToggle` fails because the component does not exist
+- [x] 1.2 Green: implement `src/components/SpeakToggle.tsx` as a native checkbox switch (props `mode`, `onCommand`, rule on iff `mode` is `both` or `voice`, per design decisions 1–2). Verify: `npm --prefix tony/apps/desktop/web test -- SpeakToggle` passes
 
 ## 2. Reducer pruned to the kept views
 
