@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from tony.core.orchestrator.commands import (
     AnswerClarification,
@@ -6,38 +7,17 @@ from tony.core.orchestrator.commands import (
     Confirm,
     DeleteConversation,
     InvalidCommand,
+    ListConversations,
     Listen,
     Lock,
-    ListConversations,
-    ListDevices,
     ResumeConversation,
     SendMessage,
-    SetAudioDevice,
     SetMode,
     Stop,
     StopListening,
     Unlock,
     parse_command,
 )
-
-
-def test_parses_list_devices():
-    assert parse_command({"type": "list_devices"}) == ListDevices()
-
-
-def test_parses_set_audio_device():
-    cmd = parse_command({"type": "set_audio_device", "kind": "input", "device": "Mic A"})
-    assert cmd == SetAudioDevice(kind="input", device="Mic A")
-
-
-def test_parses_set_audio_device_with_null_device_as_system_default():
-    cmd = parse_command({"type": "set_audio_device", "kind": "output", "device": None})
-    assert cmd.device is None
-
-
-def test_rejects_set_audio_device_with_bad_kind():
-    with pytest.raises(InvalidCommand):
-        parse_command({"type": "set_audio_device", "kind": "sideways", "device": None})
 
 
 @pytest.mark.parametrize(
@@ -89,6 +69,8 @@ def test_valid_commands(raw, command):
         ({"type": "delete_conversation"}, "delete_conversation"),
         ({"type": "resume_conversation", "id": 7}, "resume_conversation"),
         ({"type": "list_conversations", "limit": 1}, "list_conversations"),
+        ({"type": "list_devices"}, "list_devices"),
+        ({"type": "set_audio_device", "kind": "input", "device": "Mic A"}, "set_audio_device"),
     ],
 )
 def test_invalid_commands_name_the_type(raw, named):
@@ -201,3 +183,27 @@ def test_send_message_rejects_routine_origin():
         parse_command({"type": "send_message", "text": "Hola", "origin": "routine"})
 
     assert "origin" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("raw", "prefix"),
+    [
+        ({"type": "fly"}, "invalid command 'fly': type: "),
+        (
+            {"type": "confirm", "task_id": "t1", "decision": "maybe"},
+            "invalid command 'confirm': decision: ",
+        ),
+    ],
+)
+def test_error_message_names_the_type_then_the_field(raw, prefix):
+    with pytest.raises(InvalidCommand) as raised:
+        parse_command(raw)
+
+    assert str(raised.value).startswith(prefix)
+
+
+def test_commands_are_immutable():
+    command = parse_command({"type": "set_mode", "mode": "text"})
+
+    with pytest.raises(ValidationError):
+        command.mode = "voice"

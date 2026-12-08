@@ -59,16 +59,6 @@ class Stop(_Command):
     type: Literal["stop"] = "stop"
 
 
-class ListDevices(_Command):
-    type: Literal["list_devices"] = "list_devices"
-
-
-class SetAudioDevice(_Command):
-    type: Literal["set_audio_device"] = "set_audio_device"
-    kind: Literal["input", "output"]
-    device: str | None
-
-
 class ListConversations(_Command):
     type: Literal["list_conversations"] = "list_conversations"
 
@@ -94,8 +84,6 @@ Command = Annotated[
     | Listen
     | StopListening
     | Stop
-    | ListDevices
-    | SetAudioDevice
     | ListConversations
     | ResumeConversation
     | DeleteConversation,

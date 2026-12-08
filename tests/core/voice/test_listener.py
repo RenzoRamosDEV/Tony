@@ -14,13 +14,6 @@ from tony.core.voice.listener import Listener
 UTTERANCE = "..SSSS" + "." * 22
 
 
-def test_listener_set_device_delegates_to_audio():
-    audio = ScriptedAudioInput()
-    listener = Listener(audio, ThresholdVad(), ScriptedStt(), lambda *_: None)
-    listener.set_device("Mic B")
-    assert audio.device == "Mic B"
-
-
 class SteppingClock:
     """Each read advances `step` seconds, starting at 0."""
 
@@ -239,12 +232,3 @@ def test_cancel_during_inference_discards_the_transcript_and_ends_once(make):
 
     assert session.transcripts == []
     assert session.ends == 1
-
-
-def test_listener_set_device_reports_the_audio_result():
-    audio = ScriptedAudioInput()
-    audio.unavailable_devices = {"Ghost"}
-    listener = Listener(audio, ThresholdVad(), ScriptedStt(), lambda *_: None)
-
-    assert listener.set_device("Mic B") is True
-    assert listener.set_device("Ghost") is False

@@ -243,21 +243,6 @@ def test_masking_publisher_masks_transcripts_and_voice_reasons():
     assert [published[0]["text"], published[1]["reason"]] == ["mi clave es ***", "fallo ***"]
 
 
-def test_audio_devices_event_shape():
-    from tony.core.voice.engines.devices import DeviceInfo
-
-    event = ev.audio_devices(
-        (DeviceInfo(name="Mic A", kind="input", is_default=True),),
-        (),
-        selected_input="Mic A",
-        selected_output=None,
-    )
-    assert event["type"] == "audio_devices"
-    assert event["input"] == [{"name": "Mic A", "kind": "input", "is_default": True}]
-    assert event["selected_input"] == "Mic A"
-    assert event["input_fallback_warning"] is None
-
-
 def test_conversations_event_shape():
     from tony.core.memory.history import ConversationSummary
 

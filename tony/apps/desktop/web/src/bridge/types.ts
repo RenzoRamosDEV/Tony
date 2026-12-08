@@ -126,19 +126,6 @@ export interface VoiceStateEvent extends Base {
   state: VoiceStateName;
   reason: string | null;
 }
-export interface AudioDeviceOption {
-  name: string;
-  is_default: boolean;
-}
-export interface AudioDevicesEvent extends Base {
-  type: "audio_devices";
-  input: AudioDeviceOption[];
-  output: AudioDeviceOption[];
-  selected_input: string | null;
-  selected_output: string | null;
-  input_fallback_warning: string | null;
-  output_fallback_warning: string | null;
-}
 
 export type CoreEvent =
   | TokenEvent
@@ -155,8 +142,7 @@ export type CoreEvent =
   | ReplyModeEvent
   | TurnStartedEvent
   | TranscriptEvent
-  | VoiceStateEvent
-  | AudioDevicesEvent;
+  | VoiceStateEvent;
 
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }
@@ -166,9 +152,7 @@ export type Command =
   | { type: "unlock"; pin: string | null }
   | { type: "lock" }
   | { type: "listen" }
-  | { type: "stop_listening" }
-  | { type: "list_devices" }
-  | { type: "set_audio_device"; kind: "input" | "output"; device: string | null };
+  | { type: "stop_listening" };
 
 export type ResizeEdge = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 

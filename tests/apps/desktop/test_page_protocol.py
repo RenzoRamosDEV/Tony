@@ -49,6 +49,19 @@ def test_json_that_is_not_an_object_is_a_page_error(text):
     assert rejected(text)["source"] == "page"
 
 
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ('{"type": "list_devices"}', "list_devices"),
+        ('{"type": "set_audio_device", "kind": "input", "device": "Mic A"}', "set_audio_device"),
+    ],
+)
+def test_removed_device_commands_are_rejected_by_name(text, named):
+    event = rejected(text)
+    assert event["source"] == named
+    assert named in event["message"]
+
+
 def test_unknown_command_names_its_type():
     event = rejected('{"type": "fly"}')
     assert event["source"] == "fly"

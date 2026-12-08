@@ -63,9 +63,6 @@ class Speaker:
         self._synthesis.stop()
         self._playback.stop()
 
-    def set_device(self, device: str | None) -> bool:
-        return self._output.set_device(device)
-
     def _synthesize(self, item: tuple[int, str, str, int | None]) -> None:
         generation, text, voice, turn = item
         if generation != self._generation:

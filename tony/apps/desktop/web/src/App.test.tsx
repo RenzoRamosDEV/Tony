@@ -82,7 +82,7 @@ const unshownEvents: CoreEvent[] = [
   {
     type: "audio_devices", ts: TS, input: [{ name: "Mic A", is_default: true }], output: [],
     selected_input: "Mic A", selected_output: null, input_fallback_warning: null, output_fallback_warning: null,
-  },
+  } as unknown as CoreEvent,
   level(0.4),
   { type: "task_started", ts: TS, task_id: "t1", agent: "viernes", objetivo: "leer notas" },
   { type: "token_alert", ts: TS, task_id: "t1", total_tokens: 9000, limit: 8000 },

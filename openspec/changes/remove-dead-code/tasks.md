@@ -43,28 +43,28 @@ Conventions:
 
 ## 5. refactor(voice): remove runtime device discovery and switching (CO-2, CO-2b, FE-2/FE-3 partial, TD-2)
 
-- [ ] 5.1 Red:
+- [x] 5.1 Red:
   - In `tests/core/orchestrator/test_commands.py`, turn the `list_devices`/`set_audio_device` valid cases into `InvalidCommand` cases.
   - In `tests/apps/desktop/test_page_protocol.py`, assert that the gate rejects both with an `error` event naming the command type.
   - Add a test to `tests/voice/test_sounddevice_io.py` that `resolve_device` returns the index (`1`, `None`) for the existing matching cases: exact, trimmed or case-insensitive, missing, and wrong kind.
   - Verify they fail.
-- [ ] 5.2 Green, production code:
+- [x] 5.2 Green, production code:
   - Remove `ListDevices`/`SetAudioDevice` from `commands.py` and the `Command` union.
   - In `runtime.py`, remove `_publish_audio_devices`, `_publish_discovered`, `_set_audio_device`, `_track`, `_discovery` (including the shutdown reference), `_fallback_warning` and the `list_devices`/`save_config` imports.
   - Remove `core_events.audio_devices` and delete `voice/engines/devices.py`.
   - Remove `VoiceService.set_input_device`/`set_output_device`, `Listener.set_device`, `Speaker.set_device`, `set_device` on the `AudioInput`/`AudioOutput` ports and on `SoundDeviceInput`/`SoundDeviceOutput`.
   - Make `resolve_device` return `int | None`, delete `DeviceChoice` and `_resolve_device`, and update both `open`/`play` call sites.
   - Delete `save_config` from `config/settings.py`.
-- [ ] 5.3 Green, tests and page types:
+- [x] 5.3 Green, tests and page types:
   - Delete `tests/core/voice/test_devices.py` and `tests/core/orchestrator/test_runtime_discovery.py`.
   - Remove the device cases from `test_runtime_voice.py`, `test_core_events.py`, `test_listener.py`, `test_speaker.py` and `tests/voice/test_sounddevice_io.py` (the `matched` assertions), the `save_config` tests from `tests/core/config/test_settings.py`, and `set_device` from `tests/fakes/voice.py`.
   - Remove `AudioDevicesEvent`, `AudioDeviceOption` and the `list_devices`/`set_audio_device` commands from `types.ts`. Keep the `audio_devices` inputs of the ignored-event tests as unknown events.
-- [ ] 5.4 Docs: rewrite the README Windows bullet about listing audio devices and the paragraph «Los dispositivos de entrada/salida que se listan…». The new text says devices come from `voice.input_device`/`voice.output_device` at start, are matched by kind (exact, then ignoring case and spaces), and fall back to the default when missing. Verify `uv run pytest -q -p no:cacheprovider tests/test_readme.py` passes and `git grep -n "pw-dump\|fallback_warning" README.md` returns nothing
-- [ ] 5.5 Verify:
+- [x] 5.4 Docs: rewrite the README Windows bullet about listing audio devices and the paragraph «Los dispositivos de entrada/salida que se listan…». The new text says devices come from `voice.input_device`/`voice.output_device` at start, are matched by kind (exact, then ignoring case and spaces), and fall back to the default when missing. Verify `uv run pytest -q -p no:cacheprovider tests/test_readme.py` passes and `git grep -n "pw-dump\|fallback_warning" README.md` returns nothing
+- [x] 5.5 Verify:
   - `uv run pytest -q -p no:cacheprovider tests/core/orchestrator tests/core/voice tests/core/config tests/voice/test_sounddevice_io.py tests/apps/desktop` passes. The known `tests/core/voice/test_loader.py::test_build_engines_passes_device_settings_through` failure may remain and must be noted, not hidden.
   - `npm --prefix tony/apps/desktop/web test` and `run lint` pass.
   - `git grep -n "list_devices\|set_audio_device\|audio_devices\|save_config" -- tony tests` only shows the page's ignored-event test inputs.
-- [ ] 5.6 Mutation: `uv run mutmut run "tony.core.orchestrator.commands*"` (3-minute cap). `voice/engines/*` is excluded by `[tool.mutmut]`, so `resolve_device` is covered by its boundary tests from 5.1
+- [x] 5.6 Mutation: `uv run mutmut run "tony.core.orchestrator.commands*"` (3-minute cap). `voice/engines/*` is excluded by `[tool.mutmut]`, so `resolve_device` is covered by its boundary tests from 5.1
 
 ## 6. refactor(guard): remove the manual lock command (CO-3, FE-2/FE-4 partial)
 
