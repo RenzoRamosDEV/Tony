@@ -8,11 +8,11 @@ Every implementation task follows Red → Green → Refactor: write the listed f
 
 ## 2. Scopes, client configuration and test doubles
 
-- [ ] 2.1 Create `tests/fakes/google.py` with `FakeListener` (scripted callback results, records bound host/port, can time out), `FakeBrowser` (records opened URLs, can return failure) and `FakeTokenEndpoint` (scripted responses or `TokenEndpointError`/`EndpointUnreachable`, records submitted forms), plus a fixed clock and seeded random source. Verify: `tests/fakes/test_doubles.py` (or a new `test_google_fakes.py`) exercises each fake once and passes
-- [ ] 2.2 Red: `tests/core/google/test_scopes.py` — requested scopes are exactly the five, in a fixed order; `missing_by_service` for: all granted (`{}`), none granted (all three services), each single service missing, an unknown extra scope ignored, empty/absent `scope` string treated as nothing granted. Verify: fails because `tony.core.google.scopes` does not exist
-- [ ] 2.3 Green: implement `tony/core/google/scopes.py` (design D2). Verify: `uv run pytest -q -p no:cacheprovider tests/core/google/test_scopes.py` passes
-- [ ] 2.4 Red: `tests/core/google/test_client.py` — client built from `Variables` with both values; missing id, missing secret, both missing, empty-string values count as missing (names listed space-separated, id first); fingerprint is the first 12 hex chars of SHA-256 of the id and differs for different ids. Verify: fails because `tony.core.google.client` does not exist
-- [ ] 2.5 Green: implement `tony/core/google/client.py`. Verify: the client tests pass; then `timeout 180 uv run mutmut run "tony.core.google.scopes*"` and `"tony.core.google.client*"` each score above 95%
+- [x] 2.1 Create `tests/fakes/google.py` with `FakeListener` (scripted callback results, records bound host/port, can time out), `FakeBrowser` (records opened URLs, can return failure) and `FakeTokenEndpoint` (scripted responses or `TokenEndpointError`/`EndpointUnreachable`, records submitted forms), plus a fixed clock and seeded random source. Verify: `tests/fakes/test_doubles.py` (or a new `test_google_fakes.py`) exercises each fake once and passes
+- [x] 2.2 Red: `tests/core/google/test_scopes.py` — requested scopes are exactly the five, in a fixed order; `missing_by_service` for: all granted (`{}`), none granted (all three services), each single service missing, an unknown extra scope ignored, empty/absent `scope` string treated as nothing granted. Verify: fails because `tony.core.google.scopes` does not exist
+- [x] 2.3 Green: implement `tony/core/google/scopes.py` (design D2). Verify: `uv run pytest -q -p no:cacheprovider tests/core/google/test_scopes.py` passes
+- [x] 2.4 Red: `tests/core/google/test_client.py` — client built from `Variables` with both values; missing id, missing secret, both missing, empty-string values count as missing (names listed space-separated, id first); fingerprint is the first 12 hex chars of SHA-256 of the id and differs for different ids. Verify: fails because `tony.core.google.client` does not exist
+- [x] 2.5 Green: implement `tony/core/google/client.py`. Verify: the client tests pass; then `timeout 180 uv run mutmut run "tony.core.google.scopes*"` and `"tony.core.google.client*"` each score above 95%
 
 ## 3. Sign-in flow over ports
 
