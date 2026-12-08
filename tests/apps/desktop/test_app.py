@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QLabel
@@ -22,7 +23,7 @@ def fake_factory(runtimes):
 def dist(tmp_path):
     folder = tmp_path / "dist"
     folder.mkdir()
-    (folder / "index.html").write_text("<!doctype html>")
+    (folder / "index.html").write_text("<!doctype html>", encoding="utf-8")
     return folder
 
 
@@ -46,7 +47,7 @@ def test_the_built_page_is_loaded_from_a_file_url_with_the_tony_channel(qtbot, t
     view = window.centralWidget()
     assert isinstance(view, FakeWebView)
     assert view.home.isLocalFile()
-    assert view.home.toLocalFile() == str(dist / "index.html")
+    assert Path(view.home.toLocalFile()) == dist / "index.html"
     assert view.channel_objects.keys() == {"tony", "windowControls"}
     assert view.channel_objects["tony"] is window.bridge
     assert window.isVisible() and core.is_alive()

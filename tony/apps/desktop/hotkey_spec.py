@@ -2,6 +2,8 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
+from tony.core.platform import IS_WINDOWS
+
 HOTKEY_FIELD = "desktop.hotkey"
 X11 = "x11"
 _MODIFIERS = {
@@ -62,9 +64,11 @@ def register_hotkey(
     on_activate: Callable[[], None],
     hotkeys: HotkeysFactory,
     report: Report,
+    *,
+    windows: bool = IS_WINDOWS,
 ) -> Hotkeys | None:
-    """Register the global hotkey on X11 only; problems are reported, never raised."""
-    if environ.get("XDG_SESSION_TYPE") != X11:
+    """Register the global hotkey on Windows or X11; problems are reported, never raised."""
+    if not windows and environ.get("XDG_SESSION_TYPE") != X11:
         return None
     try:
         registered = hotkeys({to_pynput(spec): on_activate})

@@ -26,7 +26,7 @@ def audit_line(ts, verdict, tool="filesystem.read_file", decision=None):
 def write_audit(root, lines):
     path = root / AUDIT_FILE
     path.parent.mkdir(parents=True)
-    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
 
 
 def test_only_lines_of_the_local_day_with_local_times(tmp_path):

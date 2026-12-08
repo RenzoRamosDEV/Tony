@@ -7,11 +7,11 @@ MAX_MESSAGE_BYTES = 16
 CLIENT_TIMEOUT_MS = 500
 
 
-def socket_name(environ: Mapping[str, str], uid: int) -> str:
-    """The per-user local socket of the running desktop app."""
+def socket_name(environ: Mapping[str, str], user: str) -> str:
+    """The per-user local socket of the running desktop app (a named pipe on Windows)."""
     runtime_dir = environ.get("XDG_RUNTIME_DIR")
     if not runtime_dir:
-        return f"tony-desktop-{uid}"
+        return f"tony-desktop-{user}"
     flatpak_id = environ.get("FLATPAK_ID")
     if flatpak_id:
         return f"{runtime_dir}/app/{flatpak_id}/tony.sock"

@@ -60,4 +60,4 @@ def test_missing_build_message_contains_the_exact_build_command():
         "npm --prefix tony/apps/desktop/web ci && npm --prefix tony/apps/desktop/web run build"
     )
     assert BUILD_COMMAND in missing_build_message(Path("/x/dist"))
-    assert "/x/dist/index.html" in missing_build_message(Path("/x/dist"))
+    assert str(Path("/x/dist") / "index.html") in missing_build_message(Path("/x/dist"))

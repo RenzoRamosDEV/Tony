@@ -105,7 +105,7 @@ def test_audit_today_returns_the_rows_as_json(made, tmp_path):
         "rule": "r/deny",
         "user_decision": None,
     }
-    path.write_text(json.dumps(line) + "\n")
+    path.write_text(json.dumps(line) + "\n", encoding="utf-8")
     assert json.loads(bridge.auditToday()) == [
         {
             "time": "11:00:00",
