@@ -20,9 +20,9 @@ Conventions:
 
 ## 3. refactor(core): drop the start-up MCP status probe (CO-4, TD-3)
 
-- [ ] 3.1 Red: in `tests/core/orchestrator/test_runtime.py`, rename `test_start_publishes_auth_reply_mode_and_probes_mcp_in_background` to assert that start-up publishes `auth` and `reply_mode` and, after one answered turn, no `mcp_status`, while the front/worker agents declare an MCP server. Verify it fails
-- [ ] 3.2 Green: delete `CoreRuntime._probe`, `_status_publisher`, `_DiscardSink`, the probe task in `_start` and the now-unused `McpManager` import. Verify `uv run pytest -q -p no:cacheprovider tests/core/orchestrator/test_runtime.py tests/core/orchestrator/test_runtime_reload.py` passes
-- [ ] 3.3 Rewrite `tests/apps/desktop/test_desktop_e2e.py::test_mcp_down_at_start_reaches_the_page_and_delegation_still_works`: a down server is reported to the page by `mcp_status` `up: false` during a delegated task, and delegation still completes. Rename it accordingly. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/test_desktop_e2e.py` passes
+- [x] 3.1 Red: in `tests/core/orchestrator/test_runtime.py`, rename `test_start_publishes_auth_reply_mode_and_probes_mcp_in_background` to assert that start-up publishes `auth` and `reply_mode` and, after one answered turn, no `mcp_status`, while the front/worker agents declare an MCP server. Verify it fails
+- [x] 3.2 Green: delete `CoreRuntime._probe`, `_status_publisher`, `_DiscardSink`, the probe task in `_start` and the now-unused `McpManager` import. Verify `uv run pytest -q -p no:cacheprovider tests/core/orchestrator/test_runtime.py tests/core/orchestrator/test_runtime_reload.py` passes
+- [x] 3.3 Rewrite `tests/apps/desktop/test_desktop_e2e.py::test_mcp_down_at_start_reaches_the_page_and_delegation_still_works`: a down server is reported to the page by `mcp_status` `up: false` during a delegated task, and delegation still completes. Rename it accordingly. Verify `uv run pytest -q -p no:cacheprovider tests/apps/desktop/test_desktop_e2e.py` passes
 
 ## 4. refactor(voice): remove the voice_level stream (CO-1, FE-3 partial, TD-2)
 

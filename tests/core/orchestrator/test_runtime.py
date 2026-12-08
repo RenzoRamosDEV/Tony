@@ -75,19 +75,19 @@ def home_for(tmp_path, policy=NO_PIN, **options):
     return make_tony_home(tmp_path, policy=policy, **options)
 
 
-async def test_start_publishes_auth_reply_mode_and_probes_mcp_in_background(tmp_path):
+async def test_start_publishes_auth_and_reply_mode_without_probing_mcp(tmp_path):
     broken = {"broken": {"command": "/nonexistent/tony-no-such-cmd"}}
     home, notes = home_for(tmp_path, extra_servers=broken)
 
-    async with Harness(home) as harness:
-        statuses = await harness.wait_for("mcp_status", 2)
+    async with Harness(home, chat=FakeChatEngine([Say("Hola")])) as harness:
+        harness.send(type="send_message", text="Hola")
+        await harness.wait_for("result")
+        with pytest.raises(TimeoutError):
+            await harness.until(lambda: harness.of("mcp_status"), timeout=2.0)
 
     [auth] = harness.of("auth")
     assert (auth["state"], auth["reason"]) == ("unlocked", "not_required")
     assert harness.of("reply_mode")[0]["mode"] == "auto"
-    by_server = {event["server"]: event for event in statuses}
-    assert (by_server["filesystem"]["agent"], by_server["filesystem"]["up"]) == ("viernes", True)
-    assert by_server["broken"]["up"] is False
     assert processes_mentioning(str(notes)) == []
 
 

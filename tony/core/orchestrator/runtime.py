@@ -11,7 +11,7 @@ from tony.core.automation.host import RunningScheduler, start_scheduler
 from tony.core.clarification.broker import ClarificationBroker
 from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import ChangeStream, live_config
-from tony.core.config.secrets import Variables, load_variables
+from tony.core.config.secrets import load_variables
 from tony.core.config.settings import VoiceSettings, load_config, save_config
 from tony.core.config.watcher import watch_config
 from tony.core.events import core_events
@@ -21,11 +21,9 @@ from tony.core.guard.pin import PinStore
 from tony.core.guard.policy import load_policy_with_version
 from tony.core.guard.session import AuthStatus, EdithSession, SessionGate
 from tony.core.guard.unlock_expiry import UnlockExpiry
-from tony.core.loader.agent import AgentDefinition
-from tony.core.mcp.manager import McpManager
 from tony.core.memory.actions import ActionJournal, open_for_host
-from tony.core.memory.undo import UndoStore
 from tony.core.memory.history import HistoryStore
+from tony.core.memory.undo import UndoStore
 from tony.core.orchestrator.agents import AgentSlots, resolve_slots
 from tony.core.orchestrator.commands import (
     AnswerClarification,
@@ -35,8 +33,8 @@ from tony.core.orchestrator.commands import (
     DeleteConversation,
     InvalidCommand,
     ListConversations,
-    Listen,
     ListDevices,
+    Listen,
     Lock,
     ResumeConversation,
     SendMessage,
@@ -78,11 +76,6 @@ class DesktopPinPrompt:
             return False
         self._waiting.set_result(pin)
         return True
-
-
-class _DiscardSink:
-    def emit(self, event: dict[str, Any]) -> None:
-        return None
 
 
 class CoreRuntime:
@@ -225,7 +218,6 @@ class CoreRuntime:
         self._publish(core_events.auth(*self.session.status))
         self._publish(core_events.reply_mode(self.conversation.reply_mode()))
         self._background += [
-            asyncio.create_task(self._probe([slots.front, slots.worker], variables, masker)),
             asyncio.create_task(self._answer_turns()),
             asyncio.create_task(
                 live.reloader.run(self._changes(self._root, config.guard, self._stop_watching))
@@ -391,31 +383,6 @@ class CoreRuntime:
             self._turn = None
             if isinstance(outcome, Exception):
                 self._publish(core_events.error("send_message", _describe(outcome)))
-
-    async def _probe(
-        self, agents: list[AgentDefinition], variables: Variables, masker: SecretMasker
-    ) -> None:
-        for agent in agents:
-            if not agent.tools.mcp_servers:
-                continue
-            try:
-                async with McpManager(
-                    agent.tools,
-                    variables=variables,
-                    masker=masker,
-                    sink=_DiscardSink(),
-                    log_dir=self._root / "logs" / "mcp",
-                    on_status=self._status_publisher(agent.name),
-                ) as manager:
-                    await manager.wait_settled()
-            except Exception as error:
-                self._publish(core_events.error(f"mcp.{agent.name}", _describe(error)))
-
-    def _status_publisher(self, agent: str) -> Callable[[str, Any], None]:
-        def publish(server: str, status: Any) -> None:
-            self._publish(core_events.mcp_status(agent, server, up=status.up, reason=status.reason))
-
-        return publish
 
     async def _shutdown(self) -> None:
         self._stop_watching.set()

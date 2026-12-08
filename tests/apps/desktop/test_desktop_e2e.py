@@ -22,7 +22,7 @@ def home_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
 
 
-def test_mcp_down_at_start_reaches_the_page_and_delegation_still_works(qtbot, tmp_path):
+def test_mcp_down_during_a_task_reaches_the_page_and_delegation_still_works(qtbot, tmp_path):
     broken = {"broken": {"command": "/nonexistent/tony-no-such-cmd"}}
     home, notes = make_tony_home(tmp_path, policy=NO_PIN, extra_servers=broken)
     chat = FakeChatEngine(
@@ -50,15 +50,13 @@ def test_mcp_down_at_start_reaches_the_page_and_delegation_still_works(qtbot, tm
     def servers():
         return {(e["agent"], e["server"]): e["up"] for e in page if e["type"] == "mcp_status"}
 
-    qtbot.waitUntil(lambda: len(servers()) == 2, timeout=10000)
-    assert servers()[("viernes", "broken")] is False
-
     window.bridge.send(json.dumps({"type": "send_message", "text": "Lee mi nota"}))
 
     def reply():
         return [e for e in page if e["type"] == "result" and e["scope"] == "turn"]
 
     qtbot.waitUntil(lambda: bool(reply()), timeout=10000)
+    assert servers()[("viernes", "broken")] is False
     assert "comprar pan" in reply()[0]["text"]
     assert worker.replies[0].text == "# Nota A\nComprar pan."
     calls = [(e["tool"], e["verdict"]) for e in page if e["type"] == "tool_call"]
