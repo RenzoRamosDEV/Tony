@@ -12,10 +12,6 @@ class UtteranceAssembler:
         self._windows: list[bytes] = []
         self._speech_end = 0
 
-    @property
-    def in_speech(self) -> bool:
-        return bool(self._windows)
-
     def push(self, window: bytes, is_speech: bool) -> bytes | None:
         if not self._windows and not is_speech:
             return None

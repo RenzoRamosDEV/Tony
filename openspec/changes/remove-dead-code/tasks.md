@@ -83,10 +83,10 @@ Conventions:
 
 ## 8. refactor(core): delete unused helpers (CO-5, CO-6, CO-7)
 
-- [ ] 8.1 Delete `to_sdk_name` and change `test_claude_options.py::test_round_trip` to assert `from_sdk_name(sdk_name) == tool_id` only, keeping the same parameter table
-- [ ] 8.2 Delete `ORIGINAL_PHRASE`. `test_waiting_phrases.py` asserts that `"Un momento, señor; estoy en ello."` is in `WAITING_PHRASES`
-- [ ] 8.3 Delete `UtteranceAssembler.in_speech` and its two assertions in `test_utterances.py`
-- [ ] 8.4 Verify `uv run pytest -q -p no:cacheprovider tests/core/orchestrator/test_claude_options.py tests/core/orchestrator/test_waiting_phrases.py tests/core/voice/test_utterances.py` passes, and `git grep -n "to_sdk_name\|ORIGINAL_PHRASE\|in_speech" -- tony tests` returns nothing
+- [x] 8.1 Delete `to_sdk_name` and change `test_claude_options.py::test_round_trip` to assert `from_sdk_name(sdk_name) == tool_id` only, keeping the same parameter table
+- [x] 8.2 Delete `ORIGINAL_PHRASE`. `test_waiting_phrases.py` asserts that `"Un momento, señor; estoy en ello."` is in `WAITING_PHRASES`
+- [x] 8.3 Delete `UtteranceAssembler.in_speech` and its two assertions in `test_utterances.py`
+- [x] 8.4 Verify `uv run pytest -q -p no:cacheprovider tests/core/orchestrator/test_claude_options.py tests/core/orchestrator/test_waiting_phrases.py tests/core/voice/test_utterances.py` passes, and `git grep -n "to_sdk_name\|ORIGINAL_PHRASE\|in_speech" -- tony tests` returns nothing
 
 ## 9. refactor(desktop): fold Observable into TrayPresenter (DH-3)
 
