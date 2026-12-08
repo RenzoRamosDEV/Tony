@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { AGENT_COLOURS, NEUTRAL } from "./state/reducer";
+
 const css = readFileSync(resolve(__dirname, "styles.css"), "utf-8");
 
 function block(selector: RegExp): string {
@@ -32,80 +34,59 @@ function luminance(hex: string): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
-export function contrast(a: string, b: string): number {
+function contrast(a: string, b: string): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (light + 0.05) / (dark + 0.05);
 }
 
 const theme = block(/:root \{[^}]*\}/);
+const bg = () => variable(theme, "--bg");
+const surface = () => variable(theme, "--surface");
 
-describe("colour contrast (WCAG AA)", () => {
-  it("has a single dark theme, independent of the system preference", () => {
+describe("single theme", () => {
+  it("declares exactly one dark theme on :root and no theme switching", () => {
     expect(css.match(/:root \{/g)).toHaveLength(1);
+    expect(css).not.toContain("[data-theme");
     expect(css).not.toContain("prefers-color-scheme");
     expect(theme).toContain("color-scheme: dark");
-    expect(luminance(variable(theme, "--bg"))).toBeLessThan(0.01);
+    expect(luminance(bg())).toBeLessThan(0.01);
   });
 
-  it("keeps fg, muted, warn and accent readable over bg and surface", () => {
-    const bg = variable(theme, "--bg");
-    const surface = variable(theme, "--surface");
-    for (const name of ["--fg", "--muted", "--warn", "--accent"]) {
-      expect(contrast(variable(theme, name), bg), `${name} on bg`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(variable(theme, name), surface), `${name} on surface`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("matches the window colour declared by index.html", () => {
+    const html = readFileSync(resolve(__dirname, "../index.html"), "utf-8");
+
+    expect(html).toContain('<meta name="color-scheme" content="dark" />');
+    expect(html.match(/<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/)?.[1]).toBe(bg());
+  });
+});
+
+describe("colour contrast", () => {
+  it.each(["--fg", "--muted", "--warn", "--accent"])("%s meets WCAG AA over bg and surface", (name) => {
+    expect(contrast(variable(theme, name), bg())).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(variable(theme, name), surface())).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps text on accent buttons readable", () => {
     expect(contrast(variable(theme, "--accent-fg"), variable(theme, "--accent"))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("declares focus rings and reduced motion", () => {
-    expect(css).toContain(":focus-visible");
-    expect(css).toContain("prefers-reduced-motion");
-  });
+  // Speaker names are short bold labels painted with the reducer's colours, so the 3:1 bold/UI threshold applies.
+  it.each([...Object.entries(AGENT_COLOURS), ["neutral", NEUTRAL]])(
+    "the %s speaker colour stays readable over the message surfaces",
+    (_agent, colour) => {
+      expect(contrast(colour, bg())).toBeGreaterThanOrEqual(3);
+      expect(contrast(colour, surface())).toBeGreaterThanOrEqual(3);
+    },
+  );
 });
 
-describe("orb stage", () => {
-  it("is fixed full-screen behind everything else", () => {
-    const stage = block(/\.stage \{[^}]*\}/);
-
-    expect(stage).toContain("position: fixed");
-    expect(stage).toContain("inset: 0");
+describe("accessibility", () => {
+  it("draws a visible focus ring", () => {
+    expect(block(/:focus-visible \{[^}]*\}/)).toMatch(/outline:\s*2px solid var\(--accent\)/);
   });
-});
 
-describe("confirmation card", () => {
-  it("is centred and fixed over the orb", () => {
-    const confirmation = block(/\.confirmation \{[^}]*\}/);
-
-    expect(confirmation).toContain("position: fixed");
-    expect(confirmation).toContain("left: 50%");
-  });
-});
-
-describe("PIN form", () => {
-  it("stacks the field and the actions with a gap, so the focus ring never touches the buttons", () => {
-    const form = block(/\.pin-form \{[^}]*\}/);
-
-    expect(form).toContain("display: flex");
-    expect(form).toContain("flex-direction: column");
-    expect(form).toMatch(/gap:\s*0\.75rem/);
-  });
-});
-
-describe("agent colours", () => {
-  it.each([
-    ["--agent-jarvis", "#2F6FED"],
-    ["--agent-viernes", "#2E9E5B"],
-    ["--agent-edith", "#E0A100"],
-  ])("declares %s as %s", (name, hex) => {
-    expect(variable(theme, name).toUpperCase()).toBe(hex);
-  });
-});
-
-describe("confirming orb", () => {
-  it("adds an Edith-amber halo to the stage", () => {
-    const halo = block(/\.stage\[data-orb-state="confirming"\][^{]*\{[^}]*\}/);
-
-    expect(halo).toContain("var(--agent-edith)");
+  it("honours reduced motion", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{/);
   });
 });
 
@@ -118,185 +99,67 @@ describe("local resources only", () => {
   });
 });
 
-describe("holo frame shared by buttons and side cards", () => {
-  const frame = () => block(/\.holo-frame \{[^}]*\}/);
-  const holo = () => block(/\.holo \{[^}]*\}/);
-  const sidePanel = () => block(/\.side-panel \{[^}]*\}/);
+describe("layout", () => {
+  it("fills the window under the title bar with one column", () => {
+    const app = block(/\.app \{[^}]*\}/);
 
-  it("owns the square, notched outline and the button background", () => {
-    expect(frame()).toContain("border-radius: 0");
-    expect(frame()).toContain("clip-path: polygon(");
-    expect(frame()).toContain("background: rgb(5 7 10 / 0.3)");
-    expect(frame()).toMatch(/--cut:\s*8px/);
+    expect(app).toContain("display: flex");
+    expect(app).toContain("flex-direction: column");
+    expect(app).toMatch(/padding-top:\s*2rem|top:\s*2rem/);
   });
 
-  it("defines the outline once, so the button only adds typography", () => {
-    expect(css.match(/clip-path: polygon\(/g)).toHaveLength(2);
-    expect(holo()).not.toContain("clip-path");
-    expect(css).not.toMatch(/\.holo::before/);
+  it("lets the message list take the free space and scroll", () => {
+    const lines = block(/\.chat-lines \{[^}]*\}/);
+
+    expect(lines).toContain("flex: 1");
+    expect(lines).toContain("overflow-y: auto");
   });
 
-  it("scales the notch up for the larger side cards and keeps them interactive", () => {
-    const cut = sidePanel().match(/--cut:\s*(\d+)px/);
-
-    expect(Number(cut?.[1])).toBeGreaterThan(8);
-    expect(sidePanel()).toContain("pointer-events: auto");
+  it("lets the message input shrink instead of overflowing", () => {
+    expect(block(/\.chat-form input \{[^}]*\}/)).toContain("min-width: 0");
   });
 });
 
-describe("HUD scrollbars", () => {
-  const rule = (selector: string) => block(new RegExp(`(^|\\n)${selector.replace(/[.*:()-]/g, "\\$&")} \\{[^}]*\\}`));
+describe("overlays", () => {
+  it("keeps the confirmation card fixed and centred over the chat", () => {
+    const confirmation = block(/\.confirmation \{[^}]*\}/);
 
-  it("shares one amber ink token between frame edges and scrollbar thumbs", () => {
-    expect(theme).toMatch(/--holo-ink:\s*255 157 46;/);
-    expect(rule(".holo-frame::before")).toContain("background: rgb(var(--holo-ink) / 0.55)");
-    expect(css).not.toContain("255 157 46 /");
+    expect(confirmation).toContain("position: fixed");
+    expect(confirmation).toContain("left: 50%");
+    expect(confirmation).toContain("top: 50%");
+    expect(confirmation).toContain("translate: -50% -50%");
   });
 
-  it("is thin, square and has a transparent track, no arrows and no corner on every scroller", () => {
-    const bar = rule("::-webkit-scrollbar");
-    expect(bar).toContain("width: 6px");
-    expect(bar).toContain("height: 6px");
-    expect(rule("::-webkit-scrollbar-track")).toContain("background: transparent");
-    expect(rule("::-webkit-scrollbar-corner")).toContain("background: transparent");
-    expect(rule("::-webkit-scrollbar-button")).toContain("display: none");
-    expect(rule("::-webkit-scrollbar-thumb")).toContain("border-radius: 0");
+  it("covers the window with the PIN overlay and centres its card", () => {
+    const overlay = block(/\.pin-overlay \{[^}]*\}/);
+
+    expect(overlay).toContain("position: fixed");
+    expect(overlay).toContain("inset: 0");
+    expect(overlay).toContain("place-items: center");
   });
 
-  it("dims the thumb at rest and brightens it on hover", () => {
-    const alpha = (selector: string) =>
-      Number(rule(selector).match(/background: rgb\(var\(--holo-ink\) \/ ([\d.]+)\)/)?.[1]);
-    const rest = alpha("::-webkit-scrollbar-thumb");
-    const hover = alpha("::-webkit-scrollbar-thumb:hover");
+  it("stacks the PIN field and the actions with a gap, so the focus ring never touches the buttons", () => {
+    const form = block(/\.pin-form \{[^}]*\}/);
 
-    expect(rest).toBeGreaterThan(0);
-    expect(rest).toBeLessThan(0.55);
-    expect(hover).toBeGreaterThan(rest);
-  });
-
-  it("styles scrollers globally, not per element", () => {
-    expect(css).not.toMatch(/[\w\]]::-webkit-scrollbar/);
-    expect(css.match(/scrollbar-width:/g)).toHaveLength(1);
-    expect(css.match(/scrollbar-color:/g)).toHaveLength(1);
-  });
-
-  it("keeps the standard properties out of Chromium so they do not override the webkit styling", () => {
-    const standard = block(/@supports not selector\(::-webkit-scrollbar\) \{[\s\S]*?\n\}/);
-
-    expect(standard).toContain("scrollbar-width: thin");
-    expect(standard).toContain("scrollbar-color: rgb(var(--holo-ink) / 0.4) transparent");
+    expect(form).toContain("display: flex");
+    expect(form).toContain("flex-direction: column");
+    expect(form).toMatch(/gap:\s*0\.75rem/);
   });
 });
 
-describe("visual themes", () => {
-  const themeBlock = (id: string) => block(new RegExp(`\\n\\[data-theme="${id}"\\] \\{[^}]*\\}`));
-  const THEMED_TOKENS = [
-    "--bg", "--surface", "--fg", "--muted", "--accent", "--accent-fg", "--warn", "--border",
-    "--glass", "--glass-strong", "--hairline", "--glow", "--holo-ink", "--accent-rgb", "--hot-rgb",
-    "--deep-rgb", "--glow-rgb", "--warn-rgb", "--scrim", "--bg-art", "--radius", "--radius-sm",
-    "--font-ui", "--font-display", "--agent-jarvis", "--agent-viernes", "--agent-edith",
-  ];
-
-  it("leaves holo as the :root default, with the extracted ink tokens equal to the old amber literals", () => {
-    expect(theme).toMatch(/--accent-rgb:\s*255 179 71;/);
-    expect(theme).toMatch(/--hot-rgb:\s*255 210 122;/);
-    expect(theme).toMatch(/--deep-rgb:\s*255 140 26;/);
-    expect(theme).toMatch(/--glow-rgb:\s*255 160 50;/);
-    expect(theme).toMatch(/--warn-rgb:\s*255 143 128;/);
-    expect(theme).toMatch(/--bg-art:\s*none;/);
-  });
-
-  it("no longer hard-codes amber outside the :root tokens", () => {
-    const outsideRoot = css.replace(theme, "");
-    for (const literal of ["255 179 71", "255 210 122", "255 160 50", "255 143 128", "255 140 26"]) {
-      expect(outsideRoot, literal).not.toContain(literal);
-    }
-  });
-
-  it.each(["aurora", "instrumento"])("%s overrides every token that makes up the look", (id) => {
-    const source = themeBlock(id);
-    for (const token of THEMED_TOKENS) {
-      expect(source, `${id} ${token}`).toMatch(new RegExp(`${token}:`));
-    }
-  });
-
-  it.each(["aurora", "instrumento"])("%s keeps text and accent readable (WCAG AA)", (id) => {
-    const source = themeBlock(id);
-    const bg = variable(source, "--bg");
-    const surface = variable(source, "--surface");
-    expect(luminance(bg)).toBeLessThan(0.05);
-    for (const name of ["--fg", "--muted", "--warn", "--accent"]) {
-      expect(contrast(variable(source, name), bg), `${id} ${name} on bg`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(variable(source, name), surface), `${id} ${name} on surface`).toBeGreaterThanOrEqual(4.5);
-    }
-    expect(contrast(variable(source, "--accent-fg"), variable(source, "--accent"))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("keeps agent colours distinguishable per theme", () => {
-    for (const id of ["aurora", "instrumento"]) {
-      const source = themeBlock(id);
-      const colours = ["--agent-jarvis", "--agent-viernes", "--agent-edith"].map((name) => variable(source, name));
-      expect(new Set(colours).size).toBe(3);
-    }
-  });
-
-  it("rounds the notched frames outside holo", () => {
-    for (const id of ["aurora", "instrumento"]) {
-      const frame = block(new RegExp(`\\[data-theme="${id}"\\] \\.holo-frame \\{[^}]*\\}`));
-      expect(frame).toContain("clip-path: none");
-      expect(frame).toContain("border-radius: var(--radius)");
-    }
-  });
-
-  it("paints the page background art from the theme", () => {
-    expect(block(/body \{[^}]*\}/)).toContain("background-image: var(--bg-art)");
-    expect(block(/\.stage \{[^}]*\}/)).toContain("background-image: var(--bg-art)");
-  });
-
-  it("styles the appearance options with a visible focus ring and a swatch per theme", () => {
-    expect(css).toMatch(/\.theme-option:has\(input:focus-visible\)/);
-    for (const id of ["holo", "aurora", "instrumento"]) {
-      expect(css).toContain(`.theme-swatch[data-theme="${id}"]`);
-    }
+describe("window chrome", () => {
+  it("keeps the title bar fixed on top and the resize edges above everything", () => {
+    expect(block(/\.title-bar \{[^}]*\}/)).toContain("position: fixed");
+    expect(block(/\.resize-handles \{[^}]*\}/)).toContain("pointer-events: none");
+    expect(block(/\.resize-handle \{[^}]*\}/)).toContain("pointer-events: auto");
   });
 });
 
-describe("HUD device selects", () => {
-  const rule = (selector: string) => block(new RegExp(`(^|\\n)${selector.replace(/[.*:()\[\]"=-]/g, "\\$&")} \\{[^}]*\\}`));
-
-  it("lets the shared frame draw the outline, so the select itself is bare accent text", () => {
-    const select = rule(".select-frame select");
-
-    expect(select).toContain("appearance: none");
-    expect(select).toContain("background: transparent");
-    expect(select).toContain("border: none");
-    expect(select).toContain("color: var(--accent)");
-    expect(select).toContain("font-family: var(--font-ui)");
-    expect(css.match(/clip-path: polygon\(/g)).toHaveLength(2);
-  });
-
-  it("draws a visible accent arrow that never steals the click", () => {
-    const arrow = rule(".select-frame::after");
-
-    expect(arrow).toContain("content: \"\"");
-    expect(arrow).toContain("pointer-events: none");
-    expect(arrow).toContain("var(--accent)");
-  });
-
-  it("keeps the option list readable: dark surface, light text", () => {
-    const option = rule(".select-frame option");
-
-    expect(option).toContain("background: var(--surface)");
-    expect(option).toContain("color: var(--fg)");
-  });
-
-  it("drops the old amber-bordered box", () => {
-    expect(css).not.toMatch(/\.audio-settings-card select \{/);
-  });
-
-  it("uses the small radius in the rounded themes instead of the button pill", () => {
-    const rounded = rule(':is([data-theme="aurora"], [data-theme="instrumento"]) .select-frame');
-
-    expect(rounded).toContain("border-radius: var(--radius-sm)");
-  });
+describe("removed styling", () => {
+  it.each(["holo", "hud", ".stage", "orb", "side-panel", "select-frame", "theme-", "audio-settings", "settings-trigger"])(
+    "has no %s selector",
+    (name) => {
+      expect(css).not.toContain(name);
+    },
+  );
 });

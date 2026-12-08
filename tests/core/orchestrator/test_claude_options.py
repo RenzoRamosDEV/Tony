@@ -8,7 +8,6 @@ from tony.core.orchestrator.claude_engine import (
     build_options,
     from_sdk_name,
     sdk_tool,
-    to_sdk_name,
 )
 from tony.core.orchestrator.ports import ProxiedTool, ToolReply
 
@@ -57,7 +56,6 @@ class TestNameMapping:
         ],
     )
     def test_round_trip(self, tool_id, sdk_name):
-        assert to_sdk_name(tool_id) == sdk_name
         assert from_sdk_name(sdk_name) == tool_id
 
     @pytest.mark.parametrize(

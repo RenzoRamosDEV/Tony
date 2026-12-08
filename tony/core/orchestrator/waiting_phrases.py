@@ -1,8 +1,6 @@
 import random
 from collections.abc import Callable, Sequence
 
-ORIGINAL_PHRASE = "Un momento, señor; estoy en ello."
-
 WAITING_PHRASES: tuple[str, ...] = (
     "Un momento, señor; estoy en ello.",
     "Permítame un instante, señor.",

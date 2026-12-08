@@ -2,7 +2,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -16,6 +16,7 @@ from tony.core.automation.routine import (
     parse_weekdays,
     validate_timezone,
 )
+from tony.core.clock import utc_stamp
 from tony.core.config.placeholders import SecretMasker
 from tony.core.logging.task_log import Clock, utc_now
 from tony.core.platform import IS_WINDOWS
@@ -68,10 +69,6 @@ class InboxRow:
     routine_name: str | None
     status: str
     result: str
-
-
-def _stamp(moment: datetime) -> str:
-    return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def _parse(stamp: str | None) -> datetime | None:
@@ -156,7 +153,7 @@ class RoutineStore:
                     parse_time(time),
                     mask,
                     validate_timezone(timezone),
-                    _stamp(self._clock()),
+                    utc_stamp(self._clock()),
                 ),
             )
         return int(created.lastrowid)
@@ -182,7 +179,7 @@ class RoutineStore:
             changed = self._connection.execute(
                 "UPDATE routines SET enabled = ?, active_since = CASE WHEN ? THEN ? "
                 "ELSE active_since END WHERE id = ?",
-                (int(enabled), int(enabled), _stamp(self._clock()), routine_id),
+                (int(enabled), int(enabled), utc_stamp(self._clock()), routine_id),
             )
         return changed.rowcount == 1
 
@@ -192,7 +189,7 @@ class RoutineStore:
             inserted = self._connection.execute(
                 f"INSERT OR IGNORE INTO routine_runs ({_RUN_COLUMNS}) "
                 "VALUES (?, ?, ?, NULL, ?, '')",
-                (occurrence.id, routine_id, _stamp(occurrence.scheduled_for), status),
+                (occurrence.id, routine_id, utc_stamp(occurrence.scheduled_for), status),
             )
             self._connection.execute(
                 "UPDATE routines SET last_occurrence = ? WHERE id = ?", (occurrence.id, routine_id)
@@ -212,7 +209,7 @@ class RoutineStore:
             taken = self._connection.execute(
                 "UPDATE routine_runs SET started_at = ? "
                 "WHERE occurrence_id = ? AND status = 'queued' AND started_at IS NULL",
-                (_stamp(self._clock()), occurrence_id),
+                (utc_stamp(self._clock()), occurrence_id),
             )
         return taken.rowcount == 1
 
@@ -233,7 +230,7 @@ class RoutineStore:
             moved = self._connection.execute(
                 "UPDATE routine_runs SET status = 'error', result = ? "
                 "WHERE status = 'queued' AND started_at IS NOT NULL AND started_at < ?",
-                (INTERRUPTED, _stamp(self._clock() - older_than)),
+                (INTERRUPTED, utc_stamp(self._clock() - older_than)),
             )
         return moved.rowcount
 

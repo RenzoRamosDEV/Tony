@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from tony.core.config.secrets import SECRET_NAME, Variables, load_variables, resolve_home
+from tony.core.config.placeholders import MASK
+from tony.core.config.secrets import (
+    SECRET_NAME,
+    Variables,
+    load_variables,
+    masker_for,
+    resolve_home,
+)
 
 HOME = Path("/perfil")
 
@@ -136,3 +143,12 @@ def test_empty_tony_home_falls_back_to_current_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     assert resolve_home({"TONY_HOME": ""}) == Path.cwd()
+
+
+def test_masker_for_masks_the_env_file_values_only(tmp_path):
+    write_env(tmp_path, "GITHUB_TOKEN=s3cr3t\n")
+    variables = load(tmp_path, {"SHELL_ONLY": "visible"})
+
+    masked = masker_for(variables).mask("s3cr3t and visible")
+
+    assert masked == f"{MASK} and visible"

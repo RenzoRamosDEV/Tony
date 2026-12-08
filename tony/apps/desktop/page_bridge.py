@@ -1,12 +1,9 @@
 import json
 from collections.abc import Callable
-from datetime import datetime
-from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal, Slot
 
 from tony.apps.desktop.page_protocol import Accepted, EventReplay, PageCommandGate
-from tony.apps.desktop.presenters.audit import audit_today
 from tony.core.events.core_events import Event, Publisher
 
 Submit = Callable[[dict], None]
@@ -20,14 +17,10 @@ class PageBridge(QObject):
     event = Signal(str)
     focusConfirmation = Signal()
 
-    def __init__(
-        self, submit: Submit, report: Publisher, root: Path, *, now: Callable[[], datetime]
-    ) -> None:
+    def __init__(self, submit: Submit, report: Publisher) -> None:
         super().__init__()
         self._submit = submit
         self._report = report
-        self._root = root
-        self._now = now
         self._gate = PageCommandGate()
         self._replay = EventReplay()
         self._page_ready = False
@@ -51,10 +44,6 @@ class PageBridge(QObject):
             return
         self._emit(outcome.event)
         self._report(outcome.event)
-
-    @Slot(result=str)
-    def auditToday(self) -> str:
-        return json.dumps(audit_today(self._root, self._now()), ensure_ascii=False)
 
     def _emit(self, event: Event) -> None:
         self.event.emit(json.dumps(event, ensure_ascii=False))

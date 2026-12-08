@@ -11,7 +11,6 @@ export type AuthReason =
   | "backoff"
   | "idle"
   | "cancelled"
-  | "locked_by_user"
   | "unlocked"
   | "not_required";
 export type Verdict = "allow" | "confirm" | "deny";
@@ -126,24 +125,6 @@ export interface VoiceStateEvent extends Base {
   state: VoiceStateName;
   reason: string | null;
 }
-export interface VoiceLevelEvent extends Base {
-  type: "voice_level";
-  source: "input" | "output";
-  level: number;
-}
-export interface AudioDeviceOption {
-  name: string;
-  is_default: boolean;
-}
-export interface AudioDevicesEvent extends Base {
-  type: "audio_devices";
-  input: AudioDeviceOption[];
-  output: AudioDeviceOption[];
-  selected_input: string | null;
-  selected_output: string | null;
-  input_fallback_warning: string | null;
-  output_fallback_warning: string | null;
-}
 
 export type CoreEvent =
   | TokenEvent
@@ -160,30 +141,15 @@ export type CoreEvent =
   | ReplyModeEvent
   | TurnStartedEvent
   | TranscriptEvent
-  | VoiceStateEvent
-  | VoiceLevelEvent
-  | AudioDevicesEvent;
+  | VoiceStateEvent;
 
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }
   | { type: "confirm"; task_id: string; decision: ConfirmDecision; approval_id?: string }
-  | { type: "cancel" }
   | { type: "set_mode"; mode: ReplyMode }
   | { type: "unlock"; pin: string | null }
-  | { type: "lock" }
   | { type: "listen" }
-  | { type: "stop_listening" }
-  | { type: "list_devices" }
-  | { type: "set_audio_device"; kind: "input" | "output"; device: string | null };
-
-export interface AuditRow {
-  time: string;
-  agent: string;
-  tool: string;
-  verdict: Verdict;
-  rule: string;
-  user_decision: UserDecision | null;
-}
+  | { type: "stop_listening" };
 
 export type ResizeEdge = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
@@ -202,7 +168,6 @@ export interface TonyBridge {
   onEvent(handler: (event: CoreEvent) => void): void;
   onFocusConfirmation(handler: () => void): void;
   send(command: Command): void;
-  auditToday(): Promise<AuditRow[]>;
   /** Present only inside the desktop window, never in a plain browser tab. */
   window: WindowBridge | null;
 }

@@ -23,10 +23,13 @@ def args_hash(args: dict[str, Any]) -> str:
 
 
 def args_preview(args: dict[str, Any], masker: SecretMasker) -> str:
-    preview = canonical_json(mask_args(args, masker))
-    if len(preview) > PREVIEW_LIMIT:
-        return preview[:PREVIEW_LIMIT] + ELLIPSIS
-    return preview
+    return capped(canonical_json(mask_args(args, masker)), PREVIEW_LIMIT)
+
+
+def capped(text: str, limit: int) -> str:
+    if len(text) > limit:
+        return text[:limit] + ELLIPSIS
+    return text
 
 
 def mask_args(args: dict[str, Any], masker: SecretMasker) -> dict[str, Any]:

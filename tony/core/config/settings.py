@@ -1,5 +1,3 @@
-import os
-import tempfile
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +24,7 @@ class VoiceSettings(_Strict):
 class DesktopSettings(_Strict):
     hotkey: str = "Super+J"
     tray: bool = True
+    # Accepted so existing configs keep loading; nothing reads it since the page theme was removed.
     theme: str = "system"
 
 
@@ -65,16 +64,3 @@ def load_config(root: Path) -> TonyConfig:
         return TonyConfig.model_validate(data)
     except ValidationError as error:
         raise DefinitionError.from_validation(CONFIG_FILE, error) from error
-
-
-def save_config(root: Path, config: TonyConfig) -> None:
-    path = root / CONFIG_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp = tempfile.mkstemp(dir=path.parent, prefix=".tony.yaml.")
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            yaml.safe_dump(config.model_dump(), handle)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise

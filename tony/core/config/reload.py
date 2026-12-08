@@ -6,14 +6,14 @@ from pathlib import Path
 from typing import Literal, Protocol, TextIO
 
 from tony.core.config.errors import DefinitionError
-from tony.core.config.placeholders import SecretMasker
-from tony.core.config.secrets import load_variables
+from tony.core.config.secrets import load_variables, masker_for
 from tony.core.events import core_events
 from tony.core.events.core_events import MaskingPublisher, Publisher
 from tony.core.guard.policy import Policy, load_policy_with_version, policy_file
 from tony.core.loader.tool_json import McpServer, ToolSpec, load_tool_spec, tool_json_keys
 from tony.core.logging.task_log import Clock, utc_now
 from tony.core.mcp.manager import DEFAULT_RETRY_DELAYS, McpManager
+from tony.core.orchestrator.ports import DiscardSink
 
 RELOAD_SOURCE = "reload"
 REMOVED_REASON = "removed from tool.json"
@@ -227,11 +227,6 @@ class ConfigReloader:
         await self.wait_idle()
 
 
-class _Discard:
-    def emit(self, event: dict) -> None:
-        return None
-
-
 def mcp_probe(
     root: Path,
     *,
@@ -246,13 +241,13 @@ def mcp_probe(
 
     async def probe(key: str, name: str, server: McpServer) -> None:
         variables = load_variables(root, environ)
-        masker = SecretMasker(variables.env_file_values.values())
+        masker = masker_for(variables)
         masked = MaskingPublisher(masker, publish)
         manager = McpManager(
             ToolSpec(mcp_servers={name: server}),
             variables=variables,
             masker=masker,
-            sink=_Discard(),
+            sink=DiscardSink(),
             log_dir=root / "logs" / "mcp",
             connect_timeout=connect_timeout,
             retry_delays=retry_delays,

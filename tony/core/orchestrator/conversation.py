@@ -1,8 +1,7 @@
 import re
 from collections.abc import Callable
 
-from tony.core.config.placeholders import SecretMasker
-from tony.core.config.secrets import load_variables
+from tony.core.config.secrets import load_variables, masker_for
 from tony.core.config.settings import TonyConfig
 from tony.core.events import core_events
 from tony.core.events.core_events import MaskingPublisher, Origin, ReplyMode
@@ -55,7 +54,7 @@ class Conversation:
         self._history = history
         self._conversation_id = conversation_id
         self._voice_ready = voice_ready
-        masker = SecretMasker(load_variables(deps.root, deps.environ).env_file_values.values())
+        masker = masker_for(load_variables(deps.root, deps.environ))
         self._masker = masker
         self._publish = MaskingPublisher(masker, deps.publish)
         self.preferences = PreferencesFile(deps.root, masker)

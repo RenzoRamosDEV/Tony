@@ -1,6 +1,6 @@
 import random
 
-from tony.core.orchestrator.waiting_phrases import ORIGINAL_PHRASE, WAITING_PHRASES, WaitingPhrases
+from tony.core.orchestrator.waiting_phrases import WAITING_PHRASES, WaitingPhrases
 
 MAX_SPOKEN_LENGTH = 60
 
@@ -24,8 +24,7 @@ def test_phrases_are_short_enough_to_speak():
 
 
 def test_original_phrase_is_included():
-    assert ORIGINAL_PHRASE == "Un momento, señor; estoy en ello."
-    assert ORIGINAL_PHRASE in WAITING_PHRASES
+    assert "Un momento, señor; estoy en ello." in WAITING_PHRASES
 
 
 def test_every_phrase_addresses_the_user_formally():

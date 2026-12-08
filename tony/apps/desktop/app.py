@@ -1,7 +1,6 @@
 import os
 import sys
 from collections.abc import Callable, Mapping
-from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -59,10 +58,6 @@ def web_view(home: QUrl, bridge: PageBridge, controls: WindowControls) -> QWidge
     return view
 
 
-def _local_now() -> datetime:
-    return datetime.now().astimezone()
-
-
 def open_desktop(
     root: Path,
     runtime_factory: RuntimeFactory,
@@ -74,7 +69,7 @@ def open_desktop(
     the core. Without a build the window shows how to make one and everything else still runs."""
     events = QtEventBridge()
     core = CoreThread(runtime_factory, events)
-    page = PageBridge(core.submit, lambda event: window.report(event), root, now=_local_now)
+    page = PageBridge(core.submit, lambda event: window.report(event))
     window = MainWindow(TrayPresenter(), page, QWidget(), on_close=core.stop)
     controls = WindowControls(window, parent=window)
     window.controls = controls

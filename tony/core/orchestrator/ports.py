@@ -75,6 +75,11 @@ class EventSink(Protocol):
     def emit(self, event: dict[str, Any]) -> None: ...
 
 
+class DiscardSink:
+    def emit(self, event: dict[str, Any]) -> None:
+        return None
+
+
 class ActionRecorder(Protocol):
     """Durable per-call state of guarded executions (the action journal)."""
 

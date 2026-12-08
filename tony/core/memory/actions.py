@@ -1,10 +1,11 @@
 import sqlite3
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, get_args
 
+from tony.core.clock import utc_stamp
 from tony.core.config.placeholders import SecretMasker
 from tony.core.logging.task_log import Clock, utc_now
 
@@ -44,10 +45,6 @@ class ActionRecord:
     detail: str
 
 
-def _stamp(moment: datetime) -> str:
-    return moment.astimezone(UTC).isoformat(timespec="microseconds")
-
-
 class ActionJournal:
     """Per-call state of guarded tool executions in memory/actions.sqlite; only digests, no args."""
 
@@ -61,7 +58,7 @@ class ActionJournal:
 
     def prepared(self, task_id: str, agent: str, tool: str, args_digest: str) -> str:
         call_id = str(uuid.uuid4())
-        now = _stamp(self._clock())
+        now = utc_stamp(self._clock())
         with self._connection:
             self._connection.execute(
                 f"INSERT INTO actions ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -73,7 +70,7 @@ class ActionJournal:
         with self._connection:
             self._connection.execute(
                 "UPDATE actions SET state = ?, detail = ?, updated_at = ? WHERE call_id = ?",
-                (state, self._safe_detail(detail), _stamp(self._clock()), call_id),
+                (state, self._safe_detail(detail), utc_stamp(self._clock()), call_id),
             )
 
     def recover_interrupted(self, before: datetime) -> int:
@@ -82,7 +79,7 @@ class ActionJournal:
             moved = self._connection.execute(
                 "UPDATE actions SET state = 'outcome_unknown', detail = ?, updated_at = ? "
                 "WHERE state = 'dispatched' AND updated_at < ?",
-                (INTERRUPTED_DETAIL, _stamp(self._clock()), _stamp(before)),
+                (INTERRUPTED_DETAIL, utc_stamp(self._clock()), utc_stamp(before)),
             )
         return moved.rowcount
 

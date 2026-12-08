@@ -13,7 +13,6 @@ Event = dict[str, Any]
 Publisher = Callable[[Event], None]
 ReplyMode = Literal["auto", "voice", "text", "both"]
 Origin = Literal["text", "voice"]
-VoiceLevelSource = Literal["input", "output"]
 VoiceState = Literal["loading", "ready", "listening", "unavailable"]
 AuthState = Literal["locked", "unlocked"]
 AuthReason = Literal[
@@ -23,7 +22,6 @@ AuthReason = Literal[
     "backoff",
     "idle",
     "cancelled",
-    "locked_by_user",
     "unlocked",
     "not_required",
 ]
@@ -216,32 +214,6 @@ def transcript(text: str, *, clock: Clock = utc_now) -> Event:
 
 def voice_state(state: VoiceState, reason: str | None = None, *, clock: Clock = utc_now) -> Event:
     return _event("voice_state", clock, state=state, reason=reason)
-
-
-def voice_level(source: VoiceLevelSource, level: float, *, clock: Clock = utc_now) -> Event:
-    return _event("voice_level", clock, source=source, level=level)
-
-
-def audio_devices(
-    input: tuple[Any, ...],
-    output: tuple[Any, ...],
-    *,
-    selected_input: str | None,
-    selected_output: str | None,
-    input_fallback_warning: str | None = None,
-    output_fallback_warning: str | None = None,
-    clock: Clock = utc_now,
-) -> Event:
-    return _event(
-        "audio_devices",
-        clock,
-        input=[dataclasses.asdict(device) for device in input],
-        output=[dataclasses.asdict(device) for device in output],
-        selected_input=selected_input,
-        selected_output=selected_output,
-        input_fallback_warning=input_fallback_warning,
-        output_fallback_warning=output_fallback_warning,
-    )
 
 
 def conversations(items: list[ConversationSummary], *, clock: Clock = utc_now) -> Event:

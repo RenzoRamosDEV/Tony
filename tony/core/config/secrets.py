@@ -6,6 +6,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tony.core.config.placeholders import SecretMasker
+
 ENV_FILE = "config/.env"
 SECRET_NAME = re.compile(r"(?i)(token|key|secret|password|passwd|authorization|pin)")
 
@@ -38,6 +40,11 @@ def load_variables(
         env_file_values=env_file_values,
         secret_names=frozenset(env_file_values) | looks_secret,
     )
+
+
+def masker_for(variables: Variables) -> SecretMasker:
+    """Masks the values set in config/.env, the ones Tony itself was given as secrets."""
+    return SecretMasker(variables.env_file_values.values())
 
 
 def resolve_home(environ: Mapping[str, str] = os.environ) -> Path:

@@ -6,8 +6,7 @@ from typing import NoReturn
 
 import typer
 
-from tony.core.config.placeholders import SecretMasker
-from tony.core.config.secrets import load_variables
+from tony.core.config.secrets import load_variables, masker_for
 from tony.core.events.messages import TaskResult
 from tony.core.evidence.render import source_lines
 from tony.core.memory.actions import ActionJournal, open_for_host, open_journal
@@ -43,7 +42,7 @@ def report_result(result: TaskResult) -> None:
 def read_journal(root: Path) -> Iterator[ActionJournal | None]:
     """The existing journal for inspection; no recovery runs and no file is created."""
     variables = load_variables(root, os.environ)
-    journal = open_journal(root, SecretMasker(variables.env_file_values.values()))
+    journal = open_journal(root, masker_for(variables))
     try:
         yield journal
     finally:
@@ -54,7 +53,7 @@ def read_journal(root: Path) -> Iterator[ActionJournal | None]:
 @contextmanager
 def running_journal(root: Path) -> Iterator[ActionJournal]:
     variables = load_variables(root, os.environ)
-    journal = open_for_host(root, SecretMasker(variables.env_file_values.values()))
+    journal = open_for_host(root, masker_for(variables))
     try:
         yield journal
     finally:

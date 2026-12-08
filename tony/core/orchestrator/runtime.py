@@ -9,10 +9,9 @@ from typing import Any
 
 from tony.core.automation.host import RunningScheduler, start_scheduler
 from tony.core.clarification.broker import ClarificationBroker
-from tony.core.config.placeholders import SecretMasker
 from tony.core.config.reload import ChangeStream, live_config
-from tony.core.config.secrets import Variables, load_variables
-from tony.core.config.settings import VoiceSettings, load_config, save_config
+from tony.core.config.secrets import load_variables, masker_for
+from tony.core.config.settings import VoiceSettings, load_config
 from tony.core.config.watcher import watch_config
 from tony.core.events import core_events
 from tony.core.events.core_events import Event, MaskingPublisher, Origin, Publisher
@@ -21,11 +20,9 @@ from tony.core.guard.pin import PinStore
 from tony.core.guard.policy import load_policy_with_version
 from tony.core.guard.session import AuthStatus, EdithSession, SessionGate
 from tony.core.guard.unlock_expiry import UnlockExpiry
-from tony.core.loader.agent import AgentDefinition
-from tony.core.mcp.manager import McpManager
 from tony.core.memory.actions import ActionJournal, open_for_host
-from tony.core.memory.undo import UndoStore
 from tony.core.memory.history import HistoryStore
+from tony.core.memory.undo import UndoStore
 from tony.core.orchestrator.agents import AgentSlots, resolve_slots
 from tony.core.orchestrator.commands import (
     AnswerClarification,
@@ -36,11 +33,8 @@ from tony.core.orchestrator.commands import (
     InvalidCommand,
     ListConversations,
     Listen,
-    ListDevices,
-    Lock,
     ResumeConversation,
     SendMessage,
-    SetAudioDevice,
     SetMode,
     Stop,
     StopListening,
@@ -52,7 +46,6 @@ from tony.core.orchestrator.front_tools import WAITING_AFTER_S
 from tony.core.orchestrator.natives import NATIVE_TOOLS
 from tony.core.orchestrator.ports import ChatEngine, ModelEngine
 from tony.core.orchestrator.runner import RunDeps, WordingFactory
-from tony.core.voice.engines.devices import list_devices
 from tony.core.voice.service import VoiceCast, VoiceService
 
 VOICE_NOT_CONFIGURED = "voice is not configured"
@@ -78,11 +71,6 @@ class DesktopPinPrompt:
             return False
         self._waiting.set_result(pin)
         return True
-
-
-class _DiscardSink:
-    def emit(self, event: dict[str, Any]) -> None:
-        return None
 
 
 class CoreRuntime:
@@ -120,7 +108,6 @@ class CoreRuntime:
         self._turns: asyncio.Queue[tuple[str, Origin]] = asyncio.Queue()
         self._background: list[asyncio.Task[None]] = []
         self._turn: asyncio.Task[str | None] | None = None
-        self._discovery: asyncio.Task[tuple[Any, ...]] | None = None
         self._startup_error = "the core did not start"
         self.conversation: Conversation | None = None
         self.history: HistoryStore | None = None
@@ -158,9 +145,8 @@ class CoreRuntime:
             self._startup_error = _describe(error)
             self._publish(core_events.error("startup", self._startup_error))
             return
-        self._config = config
         variables = load_variables(self._root, self._environ)
-        masker = SecretMasker(variables.env_file_values.values())
+        masker = masker_for(variables)
         ui_publish = MaskingPublisher(masker, self._publish)
         self._publish = ui_publish if self.voice is None else _fan_out(ui_publish, self.voice)
         self.broker = ConfirmationBroker(self._root, config.guard, self._publish)
@@ -225,7 +211,6 @@ class CoreRuntime:
         self._publish(core_events.auth(*self.session.status))
         self._publish(core_events.reply_mode(self.conversation.reply_mode()))
         self._background += [
-            asyncio.create_task(self._probe([slots.front, slots.worker], variables, masker)),
             asyncio.create_task(self._answer_turns()),
             asyncio.create_task(
                 live.reloader.run(self._changes(self._root, config.guard, self._stop_watching))
@@ -268,16 +253,10 @@ class CoreRuntime:
             self._publish(core_events.reply_mode(command.mode))
         elif isinstance(command, Unlock):
             self._unlock(command.pin)
-        elif isinstance(command, Lock):
-            self._publish(core_events.auth(*self.session.lock()))
         elif isinstance(command, Listen):
             self._require_voice().listen()
         elif isinstance(command, StopListening) and self.voice is not None:
             self.voice.stop_listening()
-        elif isinstance(command, ListDevices):
-            self._publish_audio_devices()
-        elif isinstance(command, SetAudioDevice):
-            self._set_audio_device(command.kind, command.device)
         elif isinstance(command, ListConversations):
             self._publish_conversations()
         elif isinstance(command, ResumeConversation):
@@ -300,67 +279,6 @@ class CoreRuntime:
         if not self.history.delete_conversation(conversation_id):
             raise LookupError(f"unknown conversation {conversation_id}")
         self._publish_conversations()
-
-    def _publish_audio_devices(
-        self,
-        *,
-        input_fallback_warning: str | None = None,
-        output_fallback_warning: str | None = None,
-    ) -> None:
-        if self._discovery is None or self._discovery.done():
-            self._discovery = asyncio.create_task(asyncio.to_thread(list_devices))
-        discovery = self._discovery
-        self._track(
-            asyncio.create_task(
-                self._publish_discovered(discovery, input_fallback_warning, output_fallback_warning)
-            )
-        )
-
-    async def _publish_discovered(
-        self,
-        discovery: "asyncio.Task[tuple[Any, ...]]",
-        input_fallback_warning: str | None,
-        output_fallback_warning: str | None,
-    ) -> None:
-        try:
-            devices = await asyncio.shield(discovery)
-        except Exception as error:
-            self._publish(core_events.error("list_devices", _describe(error)))
-            return
-        inputs = tuple(device for device in devices if device.kind == "input")
-        outputs = tuple(device for device in devices if device.kind == "output")
-        self._publish(
-            core_events.audio_devices(
-                inputs,
-                outputs,
-                selected_input=self._config.voice.input_device,
-                selected_output=self._config.voice.output_device,
-                input_fallback_warning=input_fallback_warning,
-                output_fallback_warning=output_fallback_warning,
-            )
-        )
-
-    def _track(self, task: "asyncio.Task[Any]") -> None:
-        self._background.append(task)
-        task.add_done_callback(self._background.remove)
-
-    def _set_audio_device(self, kind: str, device: str | None) -> None:
-        found = True
-        if self.voice is not None:
-            if kind == "input":
-                found = self.voice.set_input_device(device)
-            else:
-                found = self.voice.set_output_device(device)
-        if kind == "input":
-            self._config.voice.input_device = device
-        else:
-            self._config.voice.output_device = device
-        save_config(self._root, self._config)
-        warning = None if found else _fallback_warning(kind, device)
-        if kind == "input":
-            self._publish_audio_devices(input_fallback_warning=warning)
-        else:
-            self._publish_audio_devices(output_fallback_warning=warning)
 
     def _require_voice(self) -> VoiceService:
         if self.voice is None:
@@ -392,40 +310,14 @@ class CoreRuntime:
             if isinstance(outcome, Exception):
                 self._publish(core_events.error("send_message", _describe(outcome)))
 
-    async def _probe(
-        self, agents: list[AgentDefinition], variables: Variables, masker: SecretMasker
-    ) -> None:
-        for agent in agents:
-            if not agent.tools.mcp_servers:
-                continue
-            try:
-                async with McpManager(
-                    agent.tools,
-                    variables=variables,
-                    masker=masker,
-                    sink=_DiscardSink(),
-                    log_dir=self._root / "logs" / "mcp",
-                    on_status=self._status_publisher(agent.name),
-                ) as manager:
-                    await manager.wait_settled()
-            except Exception as error:
-                self._publish(core_events.error(f"mcp.{agent.name}", _describe(error)))
-
-    def _status_publisher(self, agent: str) -> Callable[[str, Any], None]:
-        def publish(server: str, status: Any) -> None:
-            self._publish(core_events.mcp_status(agent, server, up=status.up, reason=status.reason))
-
-        return publish
-
     async def _shutdown(self) -> None:
         self._stop_watching.set()
         if self._turn is not None:
             self._turn.cancel()
-        tasks = [*self._background, *filter(None, [self._discovery])]
-        for task in tasks:
+        for task in self._background:
             task.cancel()
         with suppress(asyncio.CancelledError):
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*self._background, return_exceptions=True)
         if self.scheduler is not None:
             await self.scheduler.stop()
         if self.history is not None:
@@ -448,11 +340,6 @@ def _fan_out(ui_publish: Publisher, voice: VoiceService) -> Publisher:
             ui_publish(core_events.error("voice", _describe(error)))
 
     return publish
-
-
-def _fallback_warning(kind: str, device: str | None) -> str:
-    label = "entrada" if kind == "input" else "salida"
-    return f"No se encontró el dispositivo de {label} «{device}»: se usa el predeterminado."
 
 
 def _describe(error: BaseException) -> str:
