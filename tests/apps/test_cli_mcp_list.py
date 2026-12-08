@@ -11,7 +11,7 @@ from tony.apps.cli.main import create_app
 
 BROKEN = {"command": "/nonexistent/tony-no-such-cmd"}
 HEADER = ["agent", "server", "state", "tools"]
-FAKE_TOOLS = "6"
+FAKE_TOOLS = "7"
 
 
 @pytest.fixture(autouse=True)
