@@ -1,0 +1,241 @@
+import json
+import os
+import stat
+from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from tony.core.google.client import GoogleClient
+from tony.core.google.files import Connection, GoogleFiles, WriteFailed
+from tony.core.google.scopes import REQUESTED_SCOPES
+
+GOLDEN = Path(__file__).resolve().parents[2] / "golden" / "google"
+CLIENT = GoogleClient(id="fake-client-id.apps.googleusercontent.com", secret="fake-client-secret")
+CONNECTED_AT = datetime(2026, 12, 8, 10, 0, 0, tzinfo=UTC)
+TOKEN = {
+    "access_token": "fake-access-token",
+    "refresh_token": "fake-refresh-token",
+    "expiry_date": 1796727599000,
+    "scope": " ".join(REQUESTED_SCOPES),
+    "token_type": "Bearer",
+}
+LAYOUT = {
+    "oauth-client.json": "oauth-client.json",
+    "calendar/tokens.json": "calendar-tokens.json",
+    "gmail/credentials.json": "gmail-credentials.json",
+    "gdrive/.gdrive-server-credentials.json": "gdrive-credentials.json",
+    "connection.json": "connection.json",
+}
+STRAYS = [
+    "gmail/gcp-oauth.keys.json",
+    "gdrive/gcp-oauth.keys.json",
+    "calendar/.gcp-saved-tokens.json",
+]
+
+
+@pytest.fixture
+def files(tmp_path):
+    return GoogleFiles.under_home(tmp_path)
+
+
+def all_files(base):
+    return sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+
+
+def test_base_is_under_home_config_tony_google(tmp_path, files):
+    assert files.base == tmp_path / ".config" / "tony" / "google"
+
+
+def test_write_creates_layout_matching_golden_files_byte_for_byte(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert all_files(files.base) == sorted(LAYOUT)
+    for relative, golden in LAYOUT.items():
+        assert (files.base / relative).read_bytes() == (GOLDEN / golden).read_bytes(), relative
+
+
+def test_connected_at_is_utc_even_from_another_offset(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT.astimezone(timezone(timedelta(hours=2))))
+
+    assert (files.base / "connection.json").read_bytes() == (
+        GOLDEN / "connection.json"
+    ).read_bytes()
+
+
+def test_no_gcp_oauth_keys_file_anywhere(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert not list(files.base.rglob("gcp-oauth.keys.json"))
+
+
+def test_existing_older_token_replaced_whole_without_temp_files(files):
+    target = files.base / "gmail" / "credentials.json"
+    target.parent.mkdir(parents=True)
+    target.write_text(json.dumps({"access_token": "old", "extra": "x" * 5000}), encoding="utf-8")
+
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert target.read_bytes() == (GOLDEN / "gmail-credentials.json").read_bytes()
+    assert all_files(files.base) == sorted(LAYOUT)
+
+
+def test_stray_login_files_are_deleted(files):
+    for stray in STRAYS:
+        path = files.base / stray
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+    assert files.strays() == [files.base / stray for stray in STRAYS]
+
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert files.strays() == []
+    assert all_files(files.base) == sorted(LAYOUT)
+
+
+def test_connection_metadata_has_no_secret(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    text = (files.base / "connection.json").read_text(encoding="utf-8")
+    for secret in (CLIENT.id, CLIENT.secret, TOKEN["access_token"], TOKEN["refresh_token"]):
+        assert secret not in text
+
+
+def block(path):
+    """Make `path` impossible to write as a file by putting a directory there."""
+    path.mkdir(parents=True)
+    (path / "keep").write_text("x", encoding="utf-8")
+
+
+def test_existing_connection_deleted_before_tokens_and_failure_leaves_none(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    (files.base / "gdrive" / ".gdrive-server-credentials.json").unlink()
+    block(files.base / "gdrive" / ".gdrive-server-credentials.json")
+
+    with pytest.raises(WriteFailed):
+        files.write(CLIENT, {**TOKEN, "access_token": "newer"}, CONNECTED_AT)
+
+    assert not (files.base / "connection.json").exists()
+    assert files.read_connection() is None
+
+
+def test_connection_written_last(files):
+    block(files.base / "oauth-client.json")
+
+    with pytest.raises(WriteFailed):
+        files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert (files.base / "gmail" / "credentials.json").is_file()
+    assert not (files.base / "connection.json").exists()
+
+
+def test_unwritable_target_raises_write_failed_and_leaves_no_temp_file(files):
+    block(files.base / "gmail" / "credentials.json")
+
+    with pytest.raises(WriteFailed):
+        files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    leftovers = [p.name for p in (files.base / "gmail").iterdir()]
+    assert leftovers == ["credentials.json"]
+
+
+def test_unwritable_directory_raises_write_failed(tmp_path):
+    (tmp_path / ".config").write_text("not a directory", encoding="utf-8")
+
+    with pytest.raises(WriteFailed):
+        GoogleFiles.under_home(tmp_path).write(CLIENT, TOKEN, CONNECTED_AT)
+
+
+def test_write_failed_never_carries_secrets(files):
+    block(files.base / "gmail" / "credentials.json")
+
+    with pytest.raises(WriteFailed) as raised:
+        files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    text = f"{raised.value!s} {raised.value!r} {raised.value.__cause__!r}"
+    for secret in (CLIENT.secret, TOKEN["access_token"], TOKEN["refresh_token"]):
+        assert secret not in text
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permissions only")
+def test_posix_modes(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    for directory in [files.base, *(files.base / d for d in ("calendar", "gmail", "gdrive"))]:
+        assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+    for relative in LAYOUT:
+        assert stat.S_IMODE((files.base / relative).stat().st_mode) == 0o600
+
+
+def test_read_back_connection(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert files.read_connection() == Connection(
+        connected_at="2026-12-08T10:00:00Z",
+        scopes=" ".join(REQUESTED_SCOPES),
+        client_fingerprint=CLIENT.fingerprint,
+    )
+
+
+@pytest.mark.parametrize("content", [None, "not json", "[]", '{"connected_at": "x"}'])
+def test_read_connection_missing_or_invalid_is_none(files, content):
+    if content is not None:
+        files.base.mkdir(parents=True)
+        (files.base / "connection.json").write_text(content, encoding="utf-8")
+
+    assert files.read_connection() is None
+
+
+def test_read_tokens_and_client_file(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert files.read_token("calendar") == TOKEN
+    assert files.read_token("gmail") == TOKEN
+    assert files.read_token("drive") == TOKEN
+    assert files.read_client_file() == json.loads((GOLDEN / "oauth-client.json").read_text())
+
+
+@pytest.mark.parametrize("content", [None, "nope", "[1]", '{"other": {}}'])
+def test_read_token_missing_or_invalid_is_none(files, content):
+    if content is not None:
+        (files.base / "calendar").mkdir(parents=True)
+        (files.base / "calendar" / "tokens.json").write_text(content, encoding="utf-8")
+        (files.base / "gmail").mkdir(parents=True)
+        (files.base / "gmail" / "credentials.json").write_text(content, encoding="utf-8")
+
+    assert files.read_token("calendar") is None
+    assert files.read_token("gmail") == (
+        None if content in (None, "nope", "[1]") else {"other": {}}
+    )
+    assert files.read_client_file() is None
+
+
+def test_remove_deletes_exactly_the_five_files_and_reports_them(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    unrelated = [files.base / "gmail" / "notes.txt", files.base / "other.json"]
+    for path in unrelated:
+        path.write_text("keep", encoding="utf-8")
+
+    removed = files.remove()
+
+    assert sorted(p.relative_to(files.base).as_posix() for p in removed) == sorted(LAYOUT)
+    assert all_files(files.base) == ["gmail/notes.txt", "other.json"]
+
+
+def test_remove_reports_only_existing_files(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    (files.base / "oauth-client.json").unlink()
+
+    removed = files.remove()
+
+    assert files.base / "oauth-client.json" not in removed
+    assert len(removed) == 4
+
+
+def test_remove_with_nothing_is_empty(files):
+    assert files.remove() == []
+
+
+def test_connection_is_immutable():
+    with pytest.raises(AttributeError):
+        Connection("a", "b", "c").scopes = "x"
