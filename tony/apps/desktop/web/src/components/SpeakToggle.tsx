@@ -11,7 +11,7 @@ const SPEAKING_MODES: ReadonlySet<ReplyMode> = new Set(["both", "voice"]);
 export function SpeakToggle({ mode, onCommand }: Props) {
   const speaks = SPEAKING_MODES.has(mode);
   return (
-    <label className="speak-toggle holo-frame holo">
+    <label className="speak-toggle">
       <input
         type="checkbox"
         role="switch"

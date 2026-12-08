@@ -36,7 +36,7 @@ export function ChatPanel({ messages, onSend }: Props) {
   };
 
   return (
-    <section className="chat-overlay" aria-label="Chat">
+    <section className="chat" aria-label="Chat">
       <ul className="chat-lines" ref={listRef}>
         {messages.length === 0 ? (
           <li className="chat-empty">La conversación aparece aquí, hablada o escrita.</li>
@@ -65,7 +65,7 @@ export function ChatPanel({ messages, onSend }: Props) {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="holo-frame holo" disabled={text.trim() === ""}>
+        <button type="submit" disabled={text.trim() === ""}>
           Enviar
         </button>
       </form>
