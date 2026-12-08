@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from typer.core import TyperCommand
 
 from tony.apps.cli.chat import ChatPrinter, run_chat
+from tony.apps.cli.google_commands import GooglePortsFactory, add_google_app
 from tony.apps.cli.recover_commands import add_recover_app
 from tony.apps.cli.routines_commands import add_routines_app
 from tony.apps.cli.shared import (
@@ -38,6 +39,7 @@ from tony.core.config.watcher import watch_config
 from tony.core.diagnostics.checks import Check, run_checks
 from tony.core.diagnostics.report import exit_code, format_report
 from tony.core.events.messages import TaskRequest
+from tony.core.google.defaults import default_ports
 from tony.core.guard.allow_always import revoke_allow_always
 from tony.core.guard.audit import AUDIT_FILE, AuditLine, read_audit, select_lines
 from tony.core.guard.caching_wording import cached_wording_factory
@@ -102,6 +104,7 @@ def create_app(
     desktop_launcher: Callable[..., object] | None = None,
     change_stream_factory: ChangeStream = watch_config,
     doctor_checks: Callable[[Path], list[Check]] = run_checks,
+    google_ports_factory: GooglePortsFactory = default_ports,
 ) -> typer.Typer:
     app = typer.Typer()
 
@@ -118,6 +121,7 @@ def create_app(
 
     add_recover_app(app, run_deps=run_deps, now=now)
     add_routines_app(app, now=now)
+    add_google_app(app, ports_factory=google_ports_factory, now=now)
     pin_app = typer.Typer(no_args_is_help=True, help="Manage Edith's PIN.")
     app.add_typer(pin_app, name="pin")
     mcp_app = typer.Typer(no_args_is_help=True, help="Manage the agents' MCP servers.")
