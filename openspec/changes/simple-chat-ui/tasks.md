@@ -21,7 +21,7 @@ All front-end commands run from the repo root with `npm --prefix tony/apps/deskt
 
 ## 4. Dependencies
 
-- [ ] 4.1 Run `npm --prefix tony/apps/desktop/web uninstall three @types/three` so `package.json` and `package-lock.json` change together, adding no dependency. Verify: neither file contains `"three"` or `@types/three`, `npm --prefix tony/apps/desktop/web ci` succeeds and `npm --prefix tony/apps/desktop/web run build` succeeds
+- [x] 4.1 Run `npm --prefix tony/apps/desktop/web uninstall three @types/three` so `package.json` and `package-lock.json` change together, adding no dependency. Verify: neither file contains `"three"` or `@types/three`, `npm --prefix tony/apps/desktop/web ci` succeeds and `npm --prefix tony/apps/desktop/web run build` succeeds
 
 ## 5. Minimal single-theme stylesheet
 
