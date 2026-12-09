@@ -125,12 +125,53 @@ describe("App", () => {
   it("resumes the selected conversation and requests new conversations with the exact bridge commands", async () => {
     const bridge = await mount();
     bridge.emit({ type: "conversations", ts: TS, items: [{ id: "a", title: "Plan", last_ts: TS, message_count: 2 }] });
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "Old reply", reply_mode: "text" });
     fireEvent.click(screen.getByRole("button", { name: "Plan" }));
     expect(bridge.sent.at(-1)).toEqual({ type: "resume_conversation", id: "a" });
     expect(screen.getByRole("button", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Old reply")).not.toBeInTheDocument();
+    expect(screen.getByText("Conversación reanudada")).toBeInTheDocument();
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "Resumed reply", reply_mode: "text" });
     fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
     expect(bridge.sent.at(-1)).toEqual({ type: "new_conversation" });
     expect(screen.getByRole("button", { name: "Plan" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByText("Conversación reanudada")).not.toBeInTheDocument();
+    expect(screen.queryByText("Resumed reply")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Mensaje" })).toHaveFocus();
+  });
+
+  it("restores the previously active conversation after a resume error", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "conversations", ts: TS, items: [
+      { id: "a", title: "Plan", last_ts: TS, message_count: 2 },
+      { id: "b", title: "Missing", last_ts: TS, message_count: 2 },
+    ] });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Missing" }));
+    expect(bridge.sent.at(-1)).toEqual({ type: "resume_conversation", id: "b" });
+    expect(screen.getByRole("button", { name: "Missing" })).toHaveAttribute("aria-current", "page");
+    bridge.emit({ type: "error", ts: TS, source: "resume_conversation", message: "unknown conversation b" });
+    expect(screen.getByRole("button", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Missing" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("activates the newest saved conversation after the first fresh turn result and list refresh", async () => {
+    const bridge = await mount();
+    const old = { id: "old", title: "Old", last_ts: TS, message_count: 2 };
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    bridge.emit({ type: "conversations", ts: TS, items: [old] });
+    expect(screen.getByRole("button", { name: "Old" })).not.toHaveAttribute("aria-current");
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "First turn" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "First reply", reply_mode: "text" });
+    expect(bridge.sent.at(-1)).toEqual({ type: "list_conversations" });
+    bridge.emit({ type: "conversations", ts: TS, items: [old,
+      { id: "fresh", title: "Fresh", last_ts: "2026-12-09T12:00:00Z", message_count: 2 },
+      { id: "middle", title: "Middle", last_ts: "2026-12-08T12:00:00Z", message_count: 2 },
+    ] });
+    expect(screen.getByRole("button", { name: "Fresh" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("First turn")).toBeInTheDocument();
+    expect(screen.getByText("First reply")).toBeInTheDocument();
   });
 
   it("updates both profile locations from google_account", async () => {
@@ -167,6 +208,7 @@ describe("App", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "Borrador anterior" } });
     fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
     expect(screen.getByRole("textbox", { name: "Mensaje" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Mensaje" })).toHaveFocus();
   });
 
   it("does not clear the visible thread when clicking the already active conversation", async () => {

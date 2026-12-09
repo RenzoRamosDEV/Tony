@@ -30,9 +30,24 @@ describe("conversation state and selectors", () => {
     ];
     expect(conversationGroups(items, "").map((g) => [g.label, g.items.map((c) => c.id)])).toEqual([
       ["Hoy", ["today"]], ["Ayer", ["yesterday"]],
-      ["Últimos 7 días", ["earlier", "week"]], ["Anteriores", ["old", "unknown"]],
+      ["Últimos 7 días", ["earlier", "week", "old"]], ["Anteriores", ["unknown"]],
     ]);
     expect(items[0]?.id).toBe("old");
+  });
+
+  it.each([
+    [7 * 86_400_000, "Últimos 7 días"],
+    [7 * 86_400_000 + 1, "Anteriores"],
+  ])("groups a conversation aged %i milliseconds under %s", (age, label) => {
+    const now = new Date(2026, 11, 9, 12);
+    const summary = item("boundary", new Date(now.getTime() - age).toISOString());
+    expect(conversationGroups([summary], "", now)).toEqual([{ label, items: [summary] }]);
+  });
+
+  it("matches CAFE against Compra de café", () => {
+    const coffee = item("coffee", "2026-12-09", "Compra de café");
+    expect(conversationGroups([coffee, item("other", "2026-12-09", "Plan")], "CAFE")
+      .flatMap((group) => group.items)).toEqual([coffee]);
   });
 
   it("filters trimmed search text without case or accent sensitivity and hides empty groups", () => {
@@ -45,9 +60,11 @@ describe("conversation state and selectors", () => {
     const before = reduce(initialState(), { kind: "sent", text: "Hola" });
     const selected = reduce(before, { kind: "conversation_selected", id: "a" });
     expect(selected.activeConversationId).toBe("a");
-    expect(selected.messages).toEqual([]);
+    expect(selected.messages).toEqual([expect.objectContaining({ kind: "notice", text: "Conversación reanudada", open: false })]);
     expect(selected.pin).toBe(before.pin);
     expect(selected.googleAccount).toBe(before.googleAccount);
-    expect(reduce(selected, { kind: "conversation_selected", id: null }).activeConversationId).toBeNull();
+    const fresh = reduce(selected, { kind: "conversation_selected", id: null });
+    expect(fresh.activeConversationId).toBeNull();
+    expect(fresh.messages).toEqual([]);
   });
 });

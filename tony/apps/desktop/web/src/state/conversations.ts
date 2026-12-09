@@ -6,7 +6,7 @@ function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
 }
 
-// Compare local calendar dates, not elapsed 24-hour periods (including DST changes).
+// Today and yesterday follow local calendar dates, including DST changes.
 function calendarDay(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
 }
@@ -18,7 +18,8 @@ export function conversationGroups(items: ConversationSummary[], query: string, 
   const matches = items.filter((item) => fold(item.title).includes(search)).sort((a, b) => timestamp(b) - timestamp(a));
   for (const item of matches) {
     const age = calendarDay(now) - calendarDay(new Date(item.last_ts));
-    const index = age <= 0 ? 0 : age === 1 ? 1 : age < 7 ? 2 : 3;
+    const elapsed = now.getTime() - Date.parse(item.last_ts);
+    const index = age <= 0 ? 0 : age === 1 ? 1 : elapsed <= 7 * 86_400_000 ? 2 : 3;
     groups[index]?.items.push(item);
   }
   return groups.filter((group) => group.items.length > 0);

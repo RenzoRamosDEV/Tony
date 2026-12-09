@@ -42,6 +42,17 @@ const bg = () => variable(theme, "--bg");
 const surface = () => variable(theme, "--surface");
 
 describe("single theme", () => {
+  it("reserves #6B6B72 for decorative or disabled elements", () => {
+    expect(variable(theme, "--decorative").toUpperCase()).toBe("#6B6B72");
+    const uses = [...css.matchAll(/([^{}]+)\{([^{}]*var\(--decorative\)[^{}]*)\}/g)];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const use of uses) {
+      for (const selector of use[1]!.split(",")) {
+        expect(selector.trim()).toMatch(/^(?:button:disabled|input::placeholder|textarea::placeholder)$/);
+      }
+    }
+  });
+
   it("declares exactly one dark theme on :root and no theme switching", () => {
     expect(css.match(/:root \{/g)).toHaveLength(1);
     expect(css).not.toContain("[data-theme");
@@ -116,6 +127,12 @@ describe("local resources only", () => {
 });
 
 describe("layout", () => {
+  it("sizes the default footer avatar to 36px", () => {
+    const avatar = block(/\.avatar \{[^}]*\}/);
+    expect(avatar).toContain("width: 36px");
+    expect(avatar).toContain("height: 36px");
+  });
+
   it("fills the window with a sidebar and chat, stacking at 720px", () => {
     const app = block(/\.app \{[^}]*\}/);
 

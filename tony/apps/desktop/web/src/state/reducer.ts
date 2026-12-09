@@ -83,6 +83,8 @@ export interface UiState {
   googleAccount: Omit<GoogleAccountEvent, "type">;
   conversations: ConversationSummary[];
   activeConversationId: string | null;
+  pendingResume: { previousId: string | null } | null;
+  freshConversation: "awaiting_result" | "awaiting_list" | null;
 }
 
 export type UiAction =
@@ -107,6 +109,8 @@ export function initialState(): UiState {
     googleAccount: { connected: false, name: null, picture: null },
     conversations: [],
     activeConversationId: null,
+    pendingResume: null,
+    freshConversation: null,
   };
 }
 
@@ -151,7 +155,10 @@ function growMessage(state: UiState, agent: string, text: string): UiState {
 }
 
 function finishTurn(state: UiState, agent: string, text: string): UiState {
-  const ended = { ...state, writes: true, turnInProgress: false };
+  const ended: UiState = {
+    ...state, writes: true, turnInProgress: false, pendingResume: null,
+    freshConversation: state.freshConversation === "awaiting_result" ? "awaiting_list" : state.freshConversation,
+  };
   if (state.messages.some((m) => m.open)) {
     return { ...ended, messages: closeAll(state.messages) };
   }
@@ -219,6 +226,13 @@ function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
     case "progress":
       return addMessage(state, "agent", event.agent, title(event.agent), event.text);
     case "error": {
+      if (event.source === "resume_conversation") {
+        return {
+          ...addNotice(state, `Error (${event.source}): ${event.message}`),
+          activeConversationId: state.pendingResume ? state.pendingResume.previousId : state.activeConversationId,
+          pendingResume: null,
+        };
+      }
       const front = event.source === "front" || event.source === "send_message";
       const next = addMessage(state, "system", "system", "Tony", `Error (${event.source}): ${event.message}`);
       return front ? { ...next, writes: true, turnInProgress: false } : next;
@@ -237,8 +251,20 @@ function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
       return onGoogleAuth(state, event);
     case "google_account":
       return { ...state, googleAccount: { connected: event.connected, name: event.name, picture: event.picture } };
-    case "conversations":
-      return { ...state, conversations: event.items };
+    case "conversations": {
+      if (state.freshConversation !== "awaiting_list") {
+        return { ...state, conversations: event.items };
+      }
+      // The core publishes history before a fresh conversation has a saved turn.
+      // Only the refresh after its first turn result can identify the new thread.
+      const newest = event.items.reduce<ConversationSummary | null>((latest, item) =>
+        !latest || Date.parse(item.last_ts) > Date.parse(latest.last_ts) ? item : latest, null);
+      return {
+        ...state, conversations: event.items,
+        activeConversationId: newest?.id ?? null,
+        freshConversation: newest ? null : state.freshConversation,
+      };
+    }
     default:
       return state;
   }
@@ -250,8 +276,14 @@ export function reduce(state: UiState, action: UiAction): UiState {
       return onEvent(state, action.event, action.now);
     case "sent":
       return addMessage({ ...state, turnInProgress: true }, "user", "user", "Tú", action.text);
-    case "conversation_selected":
-      return { ...state, activeConversationId: action.id, messages: [], writes: true };
+    case "conversation_selected": {
+      const selected: UiState = {
+        ...state, activeConversationId: action.id, messages: [], writes: true, turnInProgress: false,
+        pendingResume: action.id === null ? null : { previousId: state.activeConversationId },
+        freshConversation: action.id === null ? "awaiting_result" : null,
+      };
+      return action.id === null ? selected : addNotice(selected, "Conversación reanudada");
+    }
     case "confirmation_answered":
       return { ...state, confirmation: null };
     case "pin_cancelled":

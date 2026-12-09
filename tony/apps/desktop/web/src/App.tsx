@@ -72,8 +72,8 @@ export function App({ connect = connectBridge }: Props) {
   const hidePin = useCallback(() => dispatch({ kind: "pin_cancelled" }), []);
   const selectConversation = useCallback((id: string | null) => {
     if (id !== null && id === state.activeConversationId) return;
-    send(id === null ? { type: "new_conversation" } : { type: "resume_conversation", id });
     dispatch({ kind: "conversation_selected", id });
+    send(id === null ? { type: "new_conversation" } : { type: "resume_conversation", id });
     setComposerKey((key) => key + 1);
   }, [send, state.activeConversationId]);
 
@@ -94,7 +94,7 @@ export function App({ connect = connectBridge }: Props) {
         <main className="chat-main">
           <ChatHeader account={state.googleAccount} />
           <Chat messages={state.messages} confirmation={state.confirmation} onAnswer={answer} focusRequest={focusRequest} />
-          <Composer key={composerKey} onSend={sendText} voice={state.voice} replyMode={state.replyMode} onCommand={send} />
+          <Composer key={composerKey} autoFocus={composerKey > 0} onSend={sendText} voice={state.voice} replyMode={state.replyMode} onCommand={send} />
         </main>
       </div>
       <PinOverlay pin={state.pin} onCommand={send} onHide={hidePin} onUnlockRequest={requestUnlock} />

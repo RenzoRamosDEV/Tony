@@ -17,6 +17,39 @@ function show(over = {}) {
 }
 
 describe("Sidebar", () => {
+  it("shows a short empty state when history is empty", () => {
+    show({ conversations: [] });
+    const history = screen.getByRole("navigation", { name: "Historial de conversaciones" });
+    expect(within(history).getByText("Tus conversaciones aparecerán aquí.")).toBeInTheDocument();
+    expect(within(history).queryByRole("heading")).not.toBeInTheDocument();
+  });
+
+  it("matches CAFE against Compra de café in the search box", () => {
+    const { onCommand } = show({ conversations: [...items, { ...items[0], id: "coffee", title: "Compra de café" }] });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "CAFE" } });
+    const history = screen.getByRole("navigation", { name: "Historial de conversaciones" });
+    expect(within(history).getAllByRole("button")).toEqual([screen.getByRole("button", { name: "Compra de café" })]);
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it("renders HTML in the footer account name as literal text", () => {
+    show({ account: { connected: true, name: "<b>Ada</b>", picture: null } });
+    const name = screen.getByText("<b>Ada</b>");
+    expect(name).toHaveClass("account-name");
+    expect(name.querySelector("b")).toBeNull();
+    expect(name.children).toHaveLength(0);
+  });
+
+  it("renders the footer photo with the 36px avatar class", () => {
+    const picture = "data:image/png;base64,AA==";
+    show({ account: { connected: true, name: "Ada", picture } });
+    const photo = screen.getByRole("img", { name: "Ada" });
+    expect(photo.tagName).toBe("IMG");
+    expect(photo).toHaveAttribute("src", picture);
+    expect(photo).toHaveClass("avatar");
+    expect(photo).not.toHaveClass("avatar-small");
+  });
+
   it("renders grouped conversations, the active item and accessible controls", () => {
     show();
     const sidebar = screen.getByRole("complementary", { name: "Conversaciones" });

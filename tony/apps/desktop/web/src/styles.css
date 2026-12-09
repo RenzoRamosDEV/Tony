@@ -6,6 +6,7 @@
   --conversation-fg: #c9cad0;
   --muted: #9b9ba3;
   --subtle: #8b8b93;
+  --decorative: #6B6B72;
   --accent: #2dd4bf;
   --accent-fg: #0b0b0d;
   --user-bubble: #1c3b37;
@@ -87,7 +88,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted);
+  color: var(--decorative);
 }
 
 code,

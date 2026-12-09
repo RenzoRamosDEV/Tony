@@ -7,13 +7,14 @@ import { MicButton } from "./MicButton";
 import { SpeakToggle } from "./SpeakToggle";
 
 interface Props {
+  autoFocus?: boolean;
   onSend: (text: string) => void;
   voice?: UiState["voice"];
   replyMode?: UiState["replyMode"];
   onCommand?: (command: Command) => void;
 }
 
-export function Composer({ onSend, voice, replyMode, onCommand }: Props) {
+export function Composer({ onSend, voice, replyMode, onCommand, autoFocus = false }: Props) {
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -39,6 +40,7 @@ export function Composer({ onSend, voice, replyMode, onCommand }: Props) {
         <button type="button" className="icon-button attachment-button" aria-label="Adjuntar archivo" title="Próximamente" disabled><Icon name="attach" /></button>
         <textarea
           ref={field}
+          autoFocus={autoFocus}
           rows={1}
           aria-label="Mensaje"
           placeholder="Escribe un mensaje…"
