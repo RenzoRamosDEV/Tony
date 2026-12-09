@@ -109,7 +109,8 @@ describe("App", () => {
     await mount();
 
     expect(document.querySelector(".stage")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Actividad|MCPs|Edith|Ajustes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Actividad|MCPs|Edith/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ajustes" })).toBeDisabled();
     expect(screen.queryByRole("combobox", { name: "Modo de respuesta" })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
   });
@@ -118,6 +119,70 @@ describe("App", () => {
     const bridge = await mount();
 
     expect(bridge.handlers).toHaveLength(1);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }]);
+  });
+
+  it("resumes the selected conversation and requests new conversations with the exact bridge commands", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "conversations", ts: TS, items: [{ id: "a", title: "Plan", last_ts: TS, message_count: 2 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    expect(bridge.sent.at(-1)).toEqual({ type: "resume_conversation", id: "a" });
+    expect(screen.getByRole("button", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    expect(bridge.sent.at(-1)).toEqual({ type: "new_conversation" });
+    expect(screen.getByRole("button", { name: "Plan" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("updates both profile locations from google_account", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "google_account", connected: true, name: "Cuenta Prueba", picture: "data:image/png;base64,AA==" });
+    expect(screen.getAllByRole("img", { name: "Cuenta Prueba" })).toHaveLength(2);
+    expect(screen.getByText("Conectado con Google")).toBeInTheDocument();
+  });
+
+  it("refreshes the saved list when a turn ends", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "Listo", reply_mode: "text" });
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "list_conversations" }]);
+  });
+
+  it("keeps conversation navigation disabled until the current reply finishes", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "conversations", ts: TS, items: [{ id: "a", title: "Plan", last_ts: TS, message_count: 2 }] });
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "Hola" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(screen.getByRole("button", { name: "Nueva conversación" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Plan" })).toBeDisabled();
+    bridge.emit({ type: "token", ts: TS, agent: "jarvis", text: "Respuesta" });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    expect(bridge.sent.some((command) => command.type === "resume_conversation")).toBe(false);
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "Respuesta", reply_mode: "text" });
+    expect(screen.getByRole("button", { name: "Nueva conversación" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Plan" })).toBeEnabled();
+    expect(screen.getByText("Respuesta")).toBeInTheDocument();
+  });
+
+  it("clears the draft for a new conversation, including when no saved conversation is active", async () => {
+    await mount();
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "Borrador anterior" } });
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    expect(screen.getByRole("textbox", { name: "Mensaje" })).toHaveValue("");
+  });
+
+  it("does not clear the visible thread when clicking the already active conversation", async () => {
+    const bridge = await mount();
+    bridge.emit({ type: "conversations", ts: TS, items: [{ id: "a", title: "Plan", last_ts: TS, message_count: 2 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    bridge.emit({ type: "result", ts: TS, scope: "turn", agent: "jarvis", text: "Respuesta", reply_mode: "text" });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    expect(screen.getByText("Respuesta")).toBeInTheDocument();
+    expect(bridge.sent.filter((command) => command.type === "resume_conversation")).toHaveLength(1);
+  });
+
+  it("keeps the confirmation card in the message column", async () => {
+    const bridge = await mount();
+    bridge.emit(confirmation);
+    expect(screen.getByRole("region", { name: "Chat" })).toContainElement(screen.getByRole("button", { name: "Denegar" }));
   });
 
   it("window controls reach the desktop window", async () => {
@@ -134,7 +199,7 @@ describe("App", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "Hola" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
-    expect(bridge.sent).toEqual([{ type: "send_message", text: "Hola" }]);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "send_message", text: "Hola" }]);
     expect(screen.getByText("Hola")).toBeInTheDocument();
   });
 
@@ -159,7 +224,7 @@ describe("App", () => {
     expect(speakToggle().checked).toBe(false);
     fireEvent.click(speakToggle());
 
-    expect(bridge.sent).toEqual([{ type: "set_mode", mode: "both" }]);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "set_mode", mode: "both" }]);
   });
 
   it("events the page does not show add no message and no error", async () => {
@@ -200,7 +265,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Permitir" }));
 
-    expect(bridge.sent).toEqual([{ type: "confirm", task_id: "t1", decision: "allow" }]);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "confirm", task_id: "t1", decision: "allow" }]);
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull();
   });
 
@@ -230,7 +295,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-    expect(bridge.sent).toEqual([{ type: "unlock", pin: null }]);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "unlock", pin: null }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -247,7 +312,7 @@ describe("App", () => {
     const bridge = await mount();
 
     fireEvent.click(screen.getByRole("button", { name: "Conectar con Google" }));
-    expect(bridge.sent).toEqual([{ type: "connect_google" }]);
+    expect(bridge.sent).toEqual([{ type: "list_conversations" }, { type: "connect_google" }]);
 
     bridge.emit({ type: "google_auth", ts: TS, state: "pending", reason: null, detail: null, missing_scopes: {} } as CoreEvent);
     expect(screen.getByRole("button", { name: "Conectando con Google…" })).toBeDisabled();

@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
+import type { Command, NeedsConfirmationEvent } from "../bridge/types";
 import { renderMarkdown } from "../markdown";
 import type { ChatMessage } from "../state/reducer";
+import { ConfirmationCard } from "./ConfirmationCard";
+import { Icon } from "./Icon";
 
 interface Props {
   messages: ChatMessage[];
-  onSend: (text: string) => void;
+  confirmation?: NeedsConfirmationEvent | null;
+  onAnswer?: (command: Command) => void;
+  focusRequest?: number;
 }
 
 function MessageText({ message }: { message: ChatMessage }) {
@@ -15,8 +20,7 @@ function MessageText({ message }: { message: ChatMessage }) {
   return <div className="chat-text markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }} />;
 }
 
-export function ChatPanel({ messages, onSend }: Props) {
-  const [text, setText] = useState("");
+export function ChatPanel({ messages, confirmation, onAnswer, focusRequest = 0 }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -24,21 +28,12 @@ export function ChatPanel({ messages, onSend }: Props) {
     if (list) {
       list.scrollTop = list.scrollHeight;
     }
-  }, [messages]);
-
-  const submit = () => {
-    const trimmed = text.trim();
-    if (trimmed === "") {
-      return;
-    }
-    onSend(trimmed);
-    setText("");
-  };
+  }, [messages, confirmation, focusRequest]);
 
   return (
     <section className="chat" aria-label="Chat">
-      <ul className="chat-lines" ref={listRef}>
-        {messages.length === 0 ? (
+      <ul className="chat-lines" ref={listRef} aria-label="Mensajes">
+        {messages.length === 0 && !confirmation ? (
           <li className="chat-empty">La conversación aparece aquí, hablada o escrita.</li>
         ) : (
           messages.map((message) =>
@@ -48,33 +43,21 @@ export function ChatPanel({ messages, onSend }: Props) {
               </li>
             ) : (
               <li key={message.id} className={`chat-line chat-line-${message.kind}`}>
-                <span className="chat-speaker" style={{ color: message.colour }}>
-                  {message.label}:
-                </span>{" "}
-                <MessageText message={message} />
+                {message.kind === "agent" && <span className="ai-avatar" aria-hidden="true"><Icon name="sparkle" /></span>}
+                <div className="chat-bubble">
+                  <span className="chat-speaker sr-only">{message.label}:</span>{" "}
+                  <MessageText message={message} />
+                </div>
               </li>
             ),
           )
         )}
+        {confirmation && onAnswer && (
+          <li className="chat-confirmation">
+            <ConfirmationCard confirmation={confirmation} onAnswer={onAnswer} focusRequest={focusRequest} />
+          </li>
+        )}
       </ul>
-      <form
-        className="chat-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <input
-          type="text"
-          aria-label="Mensaje"
-          placeholder="Escribe…"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <button type="submit" disabled={text.trim() === ""}>
-          Enviar
-        </button>
-      </form>
     </section>
   );
 }

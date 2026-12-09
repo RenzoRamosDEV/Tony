@@ -135,6 +135,26 @@ export interface GoogleAuthEvent extends Base {
   missing_scopes: Record<string, string[]>;
 }
 
+/** Profile snapshots have no timestamp; pictures are local data URLs, never remote URLs. */
+export interface GoogleAccountEvent {
+  type: "google_account";
+  connected: boolean;
+  name: string | null;
+  picture: string | null;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  message_count: number;
+  last_ts: string;
+}
+
+export interface ConversationsEvent extends Base {
+  type: "conversations";
+  items: ConversationSummary[];
+}
+
 export type CoreEvent =
   | TokenEvent
   | ProgressEvent
@@ -151,7 +171,9 @@ export type CoreEvent =
   | TurnStartedEvent
   | TranscriptEvent
   | VoiceStateEvent
-  | GoogleAuthEvent;
+  | GoogleAuthEvent
+  | GoogleAccountEvent
+  | ConversationsEvent;
 
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }
@@ -160,7 +182,11 @@ export type Command =
   | { type: "unlock"; pin: string | null }
   | { type: "listen" }
   | { type: "stop_listening" }
-  | { type: "connect_google" };
+  | { type: "connect_google" }
+  | { type: "list_conversations" }
+  | { type: "resume_conversation"; id: string }
+  /** Requires backend support: start a fresh conversation context. */
+  | { type: "new_conversation" };
 
 export type ResizeEdge = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 

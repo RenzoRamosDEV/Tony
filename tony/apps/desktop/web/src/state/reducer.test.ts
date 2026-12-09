@@ -6,6 +6,32 @@ import { initialState, micView, reduce, type UiAction, type UiState } from "./re
 const TS = "2026-11-01T10:00:00+00:00";
 const NOW = 1_000_000;
 
+describe("Google account profile", () => {
+  it("starts disconnected without invented profile data", () => {
+    expect(initialState().googleAccount).toEqual({ connected: false, name: null, picture: null });
+  });
+
+  it("accepts google_account without a timestamp and leaves streaming and auth notices intact", () => {
+    const state = apply(
+      token("jarvis", "Ho"),
+      { type: "google_account", connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" },
+      google("connected"),
+      token("jarvis", "la"),
+    );
+    expect(state.googleAccount).toEqual({ connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" });
+    expect(state.messages.filter((m) => m.kind === "agent").map((m) => m.text)).toEqual(["Hola"]);
+    expect(notices(state)).toEqual(["Google conectado"]);
+  });
+
+  it("replaces stale profile fields, including null values and disconnects", () => {
+    const state = apply(
+      { type: "google_account", connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" },
+      { type: "google_account", connected: false, name: null, picture: null },
+    );
+    expect(state.googleAccount).toEqual({ connected: false, name: null, picture: null });
+  });
+});
+
 function apply(...items: (CoreEvent | UiAction)[]): UiState {
   return items.reduce<UiState>(
     (state, item) => reduce(state, "kind" in item ? item : { kind: "event", event: item, now: NOW }),
@@ -39,6 +65,17 @@ const voice = (state: string, reason: string | null = null): CoreEvent =>
 const error = (source: string, message = "fallo"): CoreEvent => ({ type: "error", ts: TS, source, message });
 
 describe("chat", () => {
+  it("tracks pending text and voice turns and releases navigation on completion or failure", () => {
+    expect(initialState().turnInProgress).toBe(false);
+    expect(apply({ kind: "sent", text: "Hola" }).turnInProgress).toBe(true);
+    expect(apply(turnStarted(false)).turnInProgress).toBe(true);
+    expect(apply({ type: "transcript", ts: TS, text: "Hola" }).turnInProgress).toBe(true);
+    expect(apply(token("jarvis", "Hola")).turnInProgress).toBe(true);
+    expect(apply(turnStarted(true), turnResult("Hola")).turnInProgress).toBe(false);
+    expect(apply(turnStarted(true), error("front")).turnInProgress).toBe(false);
+    expect(apply({ kind: "sent", text: "Hola" }, error("send_message")).turnInProgress).toBe(false);
+  });
+
   it("streams tokens into one bubble per agent with its label and colour", () => {
     const state = apply(token("jarvis", "Hola"), token("jarvis", ", señor"), token("viernes", "Leo"));
 
@@ -220,7 +257,7 @@ describe("speak-only turn", () => {
 describe("state shape", () => {
   it("holds only what the chat page shows", () => {
     expect(Object.keys(initialState()).sort()).toEqual(
-      ["confirmation", "google", "messages", "nextId", "pin", "replyMode", "voice", "writes"],
+      ["activeConversationId", "confirmation", "conversations", "google", "googleAccount", "messages", "nextId", "pin", "replyMode", "turnInProgress", "voice", "writes"],
     );
   });
 });

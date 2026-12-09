@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ConversationSummary } from "../bridge/types";
+import { conversationGroups } from "./conversations";
+import { initialState, reduce } from "./reducer";
+
+const item = (id: string, last_ts: string, title = id): ConversationSummary => ({ id, title, last_ts, message_count: 2 });
+
+afterEach(() => vi.useRealTimers());
+
+describe("conversation state and selectors", () => {
+  it("stores the core's summaries without disturbing a streaming message", () => {
+    const before = reduce(initialState(), { kind: "event", now: 0, event: { type: "token", ts: "", agent: "jarvis", text: "Hola" } });
+    const items = [item("a", "2026-12-09T10:00:00Z")];
+    const state = reduce(before, { kind: "event", now: 0, event: { type: "conversations", ts: "", items } });
+    expect(state.conversations).toEqual(items);
+    expect(state.messages).toBe(before.messages);
+  });
+
+  it("groups by local calendar day, sorts newest first and does not mutate summaries", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 9, 0, 15));
+    const items = [
+      item("old", new Date(2026, 11, 2, 23).toISOString()),
+      item("week", new Date(2026, 11, 3, 0).toISOString()),
+      item("yesterday", new Date(2026, 11, 8, 23, 59).toISOString()),
+      item("today", new Date(2026, 11, 9, 0, 1).toISOString()),
+      item("earlier", new Date(2026, 11, 3, 12).toISOString()),
+      item("unknown", "invalid"),
+    ];
+    expect(conversationGroups(items, "").map((g) => [g.label, g.items.map((c) => c.id)])).toEqual([
+      ["Hoy", ["today"]], ["Ayer", ["yesterday"]],
+      ["Últimos 7 días", ["earlier", "week"]], ["Anteriores", ["old", "unknown"]],
+    ]);
+    expect(items[0]?.id).toBe("old");
+  });
+
+  it("filters trimmed search text without case or accent sensitivity and hides empty groups", () => {
+    const items = [item("a", "2026-12-09", "Revisión del contrato"), item("b", "2026-12-08", "Lanzamiento")];
+    expect(conversationGroups(items, "  REVISION ", new Date(2026, 11, 9)).flatMap((g) => g.items)).toEqual([items[0]]);
+    expect(conversationGroups(items, "inexistente")).toEqual([]);
+  });
+
+  it("selects a conversation and resets the visible thread without discarding account or PIN state", () => {
+    const before = reduce(initialState(), { kind: "sent", text: "Hola" });
+    const selected = reduce(before, { kind: "conversation_selected", id: "a" });
+    expect(selected.activeConversationId).toBe("a");
+    expect(selected.messages).toEqual([]);
+    expect(selected.pin).toBe(before.pin);
+    expect(selected.googleAccount).toBe(before.googleAccount);
+    expect(reduce(selected, { kind: "conversation_selected", id: null }).activeConversationId).toBeNull();
+  });
+});
