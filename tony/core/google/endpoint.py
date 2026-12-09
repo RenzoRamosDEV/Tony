@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -42,9 +43,17 @@ class GoogleTokenEndpoint:
             with urlopen(request, timeout=self.timeout) as response:
                 return response.read()
         except HTTPError as error:
-            raise TokenEndpointError(_error_code(error.read())) from None
-        except (URLError, OSError):
+            body = _read_error_body(error)
+        except (URLError, OSError, HTTPException):
             raise EndpointUnreachable() from None
+        raise TokenEndpointError(_error_code(body))
+
+
+def _read_error_body(error: HTTPError) -> bytes:
+    try:
+        return error.read()
+    except (OSError, HTTPException):
+        raise EndpointUnreachable() from None
 
 
 def _error_code(body: bytes) -> str | None:

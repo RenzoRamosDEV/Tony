@@ -3,7 +3,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from tests.fakes.google import RecordingEndpoint
+from tests.fakes.google import Misbehaving, RecordingEndpoint
 from tony.core.google.endpoint import GoogleTokenEndpoint
 from tony.core.google.ports import EndpointUnreachable, TokenEndpointError
 
@@ -102,6 +102,28 @@ def test_connection_refused_raises_unreachable():
         endpoint.token(EXCHANGE)
     with pytest.raises(EndpointUnreachable):
         endpoint.revoke("the-refresh")
+    assert_no_form_values(raised.value)
+
+
+def truncated_success():
+    return Misbehaving(200, b'{"access_token": "the-', declared=200)
+
+
+def stalled_error():
+    return Misbehaving(400, b'{"error": "invalid_grant"}', declared=26, stall=0.6)
+
+
+@pytest.mark.parametrize("answer", [truncated_success, stalled_error], ids=["truncated", "stalled"])
+def test_broken_body_raises_unreachable_for_token_and_revoke(answer):
+    with RecordingEndpoint([answer(), answer()]) as server:
+        endpoint = GoogleTokenEndpoint(
+            token_url=f"{server.url}/token", revoke_url=f"{server.url}/revoke", timeout=0.3
+        )
+        with pytest.raises(EndpointUnreachable) as raised:
+            endpoint.token(EXCHANGE)
+        with pytest.raises(EndpointUnreachable):
+            endpoint.revoke("the-refresh")
+
     assert_no_form_values(raised.value)
 
 
