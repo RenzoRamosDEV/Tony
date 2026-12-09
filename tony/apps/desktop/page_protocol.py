@@ -9,7 +9,7 @@ from tony.core.events import core_events
 from tony.core.events.core_events import Event
 from tony.core.orchestrator.commands import InvalidCommand, Stop, parse_command
 
-_LATEST_ONLY = ("voice_state", "reply_mode", "auth", "google_account")
+_LATEST_ONLY = ("voice_state", "reply_mode", "auth", "google_account", "conversations")
 
 
 @dataclass(frozen=True)
@@ -45,8 +45,8 @@ class PageCommandGate:
 
 
 class EventReplay:
-    """Latest state-carrying events: voice state, reply mode, auth, Google account, and the pending
-    confirmation until its task is answered or ends."""
+    """Latest state-carrying events: voice state, reply mode, auth, Google account, conversation
+    list, and the pending confirmation until its task is answered or ends."""
 
     def __init__(self) -> None:
         self._latest: dict[str, Event] = {}

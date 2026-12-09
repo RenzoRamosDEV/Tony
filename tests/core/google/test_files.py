@@ -30,6 +30,7 @@ LAYOUT = {
     "connection.json": "connection.json",
 }
 PROFILE = Profile(name="Ana Pérez", picture="data:image/jpeg;base64,AAEC")
+GOLDEN_PROFILE = Profile(name="Ada Prueba", picture="data:image/png;base64,iVBORw0KGgo=")
 STRAYS = [
     "gmail/gcp-oauth.keys.json",
     "gdrive/gcp-oauth.keys.json",
@@ -274,7 +275,7 @@ def test_profile_is_written_with_name_and_picture(files):
     assert files.read_profile() == PROFILE
 
 
-def test_profile_is_written_before_the_connection_marker(files, monkeypatch):
+def test_profile_is_written_after_the_connection_marker(files, monkeypatch):
     files.write(CLIENT, TOKEN, CONNECTED_AT)
     order = []
     original = os.replace
@@ -286,7 +287,40 @@ def test_profile_is_written_before_the_connection_marker(files, monkeypatch):
     monkeypatch.setattr(os, "replace", spy)
     files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
 
-    assert order.index("profile.json") < order.index("connection.json")
+    assert order.index("connection.json") < order.index("profile.json")
+
+
+def test_profile_file_matches_golden_byte_for_byte(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, GOLDEN_PROFILE)
+
+    assert files.profile_file.read_bytes() == (GOLDEN / "profile.json").read_bytes()
+
+
+@pytest.mark.parametrize("profile", [PROFILE, None], ids=["with_profile", "without_profile"])
+def test_profile_write_failure_still_ends_connected_without_profile(files, profile):
+    files.profile_file.mkdir(parents=True)
+
+    files.write(CLIENT, TOKEN, CONNECTED_AT, profile)
+
+    assert files.read_connection() is not None
+    assert files.read_token("gmail") == TOKEN
+    assert files.read_profile() is None
+
+
+def test_profile_write_failure_drops_the_previous_profile(files, monkeypatch):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+    original = os.replace
+
+    def refuse_profile(source, target):
+        if Path(target).name == "profile.json":
+            raise PermissionError("denied")
+        original(source, target)
+
+    monkeypatch.setattr(os, "replace", refuse_profile)
+    files.write(CLIENT, TOKEN, CONNECTED_AT, Profile(name="Otra", picture=None))
+
+    assert files.read_connection() is not None
+    assert not files.profile_file.exists()
 
 
 def test_reconnecting_without_profile_drops_the_old_one(files):
@@ -310,11 +344,28 @@ def test_profile_without_picture_round_trips(files):
         ("nope", None),
         ("[1]", None),
         (
-            '{"name": 7, "picture": "data:image/png;base64,AA"}',
-            Profile(None, "data:image/png;base64,AA"),
+            '{"name": 7, "picture": "data:image/png;base64,AA=="}',
+            Profile(None, "data:image/png;base64,AA=="),
         ),
         ('{"name": "Ana", "picture": "https://evil.example/x.png"}', Profile("Ana", None)),
         ('{"name": "Ana", "picture": "data:text/html;base64,AA"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/svg+xml;base64,AA=="}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AAE"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA*="}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA.EC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA==\\n"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png,AAEC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/pngx;base64,AAEC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "xdata:image/png;base64,AAEC"}', Profile("Ana", None)),
+        (
+            '{"name": "Ana", "picture": "data:image/webp;base64,AAEC"}',
+            Profile("Ana", "data:image/webp;base64,AAEC"),
+        ),
+        (
+            '{"name": "Ana", "picture": "data:image/gif;base64,AAEC"}',
+            Profile("Ana", "data:image/gif;base64,AAEC"),
+        ),
         ('{"name": "", "picture": null}', None),
         ("{}", None),
     ],

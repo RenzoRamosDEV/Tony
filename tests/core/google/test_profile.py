@@ -93,6 +93,8 @@ def test_cap_is_one_mebibyte():
         "https://lh3.googleusercontent.com.evil.example/a/photo",
         "https://evilgoogleusercontent.com/a/photo",
         "ftp://lh3.googleusercontent.com/a/photo",
+        "https://[bad",
+        "https://lh3.googleusercontent.com]/a/photo",
         "",
         None,
         7,
@@ -102,6 +104,14 @@ def test_untrusted_picture_urls_are_never_fetched(url):
     pictures = FakePictures()
 
     assert picture_data_url(url, pictures) is None
+    assert pictures.calls == []
+
+
+def test_malformed_picture_url_keeps_the_name_without_picture():
+    pictures = FakePictures()
+    token = id_token({"name": "Ana", "picture": "https://[bad"})
+
+    assert read_profile(token, pictures) == Profile(name="Ana", picture=None)
     assert pictures.calls == []
 
 

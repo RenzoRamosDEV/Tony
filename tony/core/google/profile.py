@@ -59,7 +59,10 @@ def read_profile(id_token: object, download: PictureDownloader) -> Profile | Non
 
 
 def _trusted(url: str) -> bool:
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
     return parts.scheme == "https" and (parts.hostname or "").endswith(_PICTURE_HOST_SUFFIX)
 
 

@@ -24,6 +24,7 @@ from tony.core.google.files import GoogleFiles, WriteFailed
 from tony.core.google.flow import DEFAULT_TIMEOUT, Connected, Failed, connect
 from tony.core.google.ports import GooglePorts
 from tony.core.google.profile import Profile
+from tony.core.google.servers import locally_usable
 from tony.core.guard.broker import ConfirmationBroker
 from tony.core.guard.pin import PinStore
 from tony.core.guard.policy import load_policy_with_version
@@ -230,7 +231,11 @@ class CoreRuntime:
         self._start_voice(config.voice, slots, ui_publish)
         self._publish(core_events.auth(*self.session.status))
         self._publish(core_events.reply_mode(self.conversation.reply_mode()))
-        self._publish(_google_account(GoogleFiles.under_home(Path(variables.values["HOME"]))))
+        self._publish(
+            _google_account(
+                GoogleFiles.under_home(Path(variables.values["HOME"])), client_from(variables)
+            )
+        )
         self._background += [
             asyncio.create_task(self._answer_turns()),
             asyncio.create_task(
@@ -325,7 +330,7 @@ class CoreRuntime:
             )
             return
         self._publish(core_events.google_auth("connected", missing_scopes=result.missing))
-        self._publish(_google_account(files))
+        self._publish(_google_account(files, client))
 
     async def _google_flow(self, client: GoogleClient) -> Connected | Failed:
         loop = asyncio.get_running_loop()
@@ -414,8 +419,8 @@ class CoreRuntime:
             self.voice.close()
 
 
-def _google_account(files: GoogleFiles) -> Event:
-    if files.read_connection() is None:
+def _google_account(files: GoogleFiles, client: GoogleClient | MissingClient) -> Event:
+    if not locally_usable(files, client):
         return core_events.google_account(False, None, None)
     profile = files.read_profile() or Profile(name=None, picture=None)
     return core_events.google_account(True, profile.name, profile.picture)

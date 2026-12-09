@@ -221,6 +221,40 @@ def test_connect_write_failure(user_home, tony_home):
     assert "tony: google: write_failed" in result.stderr
 
 
+def test_connect_profile_write_failure_still_connects(user_home, tony_home):
+    configure(tony_home)
+    files_of(user_home).profile_file.mkdir(parents=True)
+    token = id_token({"name": "Ana Secreta", "picture": PICTURE})
+    endpoint = FakeTokenEndpoint([{**response(), "id_token": token}])
+
+    result = Harness(tony_home, endpoint=endpoint).run("connect")
+
+    assert result.exit_code == 0
+    assert "Google conectado" in result.stdout
+    assert files_of(user_home).read_connection() is not None
+    assert files_of(user_home).read_profile() is None
+
+
+@pytest.mark.parametrize("profile_content", ["{not json", '{"name": 7, "picture": "x"}', "[]"])
+def test_status_output_is_the_same_with_missing_or_malformed_profile(
+    user_home, tony_home, profile_content
+):
+    configure(tony_home)
+    connect_files(user_home)
+    run = Harness(tony_home, endpoint=FakeTokenEndpoint([{"access_token": "x"}] * 2)).run
+
+    missing = run("status")
+    files_of(user_home).profile_file.write_text(profile_content, encoding="utf-8")
+    malformed = run("status")
+
+    assert (malformed.exit_code, malformed.stdout, malformed.stderr) == (
+        missing.exit_code,
+        missing.stdout,
+        missing.stderr,
+    )
+    assert missing.exit_code == 0
+
+
 def test_connect_mentions_old_files_once_without_deleting(user_home, tony_home):
     configure(tony_home)
     old = user_home / ".gmail-mcp" / "credentials.json"

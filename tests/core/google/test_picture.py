@@ -4,6 +4,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import pytest
+
 from tony.core.google.picture import DEFAULT_TIMEOUT, download_picture
 
 JPEG_TYPE = {"Content-Type": "image/jpeg"}
@@ -53,6 +55,12 @@ def test_read_stops_one_byte_past_the_limit():
 def test_missing_content_type_is_empty():
     with serving(headers={}) as (url, _):
         assert download_picture(url, 100) == ("", b"img")
+
+
+@pytest.mark.parametrize("status", [201, 203, 206])
+def test_success_status_other_than_200_is_unavailable(status):
+    with serving(status=status) as (url, _):
+        assert download_picture(url, 100) is None
 
 
 def test_error_status_is_unavailable():

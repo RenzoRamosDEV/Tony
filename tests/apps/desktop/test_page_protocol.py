@@ -5,6 +5,7 @@ import pytest
 from tony.apps.desktop.page_protocol import Accepted, EventReplay, PageCommandGate, Rejected
 from tony.core.events import core_events as ev
 from tony.core.events.messages import Ruling, TaskResult
+from tony.core.memory.history import ConversationSummary
 
 VALID = [
     {"type": "send_message", "text": "Hola"},
@@ -137,6 +138,14 @@ def test_latest_google_account_is_replayed_after_auth():
     new = ev.google_account(True, "Ana", None)
 
     assert replay(new, old, auth, new) == [auth, new]
+
+
+def test_only_the_latest_conversations_list_is_replayed():
+    old = ev.conversations([])
+    account = ev.google_account(True, "Ana", None)
+    new = ev.conversations([ConversationSummary("c1", "Hola", 2, "2026-12-08T10:00:00Z")])
+
+    assert replay(old, account, new) == [account, new]
 
 
 def test_mcp_status_is_not_replayed():

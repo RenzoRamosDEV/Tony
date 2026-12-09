@@ -10,7 +10,12 @@ from tony.core.config.placeholders import SecretMasker
 from tony.core.google.client import GoogleClient
 from tony.core.google.files import GoogleFiles, WriteFailed
 from tony.core.google.scopes import REQUESTED_SCOPES
-from tony.core.google.servers import GOOGLE_SERVERS, credentials_precondition, google_preconditions
+from tony.core.google.servers import (
+    GOOGLE_SERVERS,
+    credentials_precondition,
+    google_preconditions,
+    locally_usable,
+)
 from tony.core.loader.tool_json import ToolSpec
 from tony.core.mcp.manager import McpManager
 
@@ -74,6 +79,14 @@ def test_complete_connection_passes(files, variables):
 
 def test_nothing_written_fails(tmp_path, variables):
     assert_fixed(credentials_precondition(variables), "not_connected")
+
+
+def test_complete_files_are_locally_usable(files):
+    assert locally_usable(files, CLIENT) is True
+
+
+def test_files_for_another_client_are_not_locally_usable(files):
+    assert locally_usable(files, GoogleClient(id="other-id", secret="other-secret")) is False
 
 
 def test_interrupted_reconnect_fails(files, variables):
