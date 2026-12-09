@@ -15,6 +15,7 @@ from mcp.types import CallToolResult, TextContent
 from tony.core.config.placeholders import SecretMasker, resolve_placeholders
 from tony.core.config.secrets import Variables
 from tony.core.events import log_events
+from tony.core.google.servers import google_preconditions
 from tony.core.loader.tool_json import McpServer, ToolSpec
 from tony.core.mcp.isolation import isolated_parameters
 from tony.core.mcp.native import NATIVE_SERVER, NativeTool
@@ -41,6 +42,11 @@ class ServerStatus:
 
 
 StatusCallback = Callable[[str, ServerStatus], None]
+Precondition = Callable[[Variables], str | None]
+
+
+class PreconditionUnmet(Exception):
+    pass
 
 
 class McpManager:
@@ -58,6 +64,7 @@ class McpManager:
         native: Mapping[str, NativeTool] | None = None,
         on_status: StatusCallback = lambda server, status: None,
         host_environ: Mapping[str, str] | None = None,
+        preconditions: Mapping[str, Precondition] | None = None,
     ) -> None:
         self.spec = spec
         self.connect_timeout = connect_timeout
@@ -74,6 +81,7 @@ class McpManager:
         self._native = {name: tool for name, tool in (native or {}).items() if name in spec.native}
         self._on_status = on_status
         self._host_environ = host_environ
+        self._preconditions = google_preconditions() if preconditions is None else preconditions
         self._sleep = sleep
         self._retries: set[asyncio.Task[None]] = set()
         self._settled: list[asyncio.Event] = []
@@ -182,6 +190,10 @@ class McpManager:
     async def _attempt(
         self, name: str, declared: McpServer, stack: AsyncExitStack
     ) -> list[CatalogTool]:
+        precondition = self._preconditions.get(name)
+        unmet = precondition(self._variables) if precondition else None
+        if unmet:
+            raise PreconditionUnmet(unmet)
         async with asyncio.timeout(self.connect_timeout):
             session = await self._connect(name, declared, stack)
             listed = await session.list_tools()
