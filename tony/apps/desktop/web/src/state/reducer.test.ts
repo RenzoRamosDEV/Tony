@@ -282,7 +282,7 @@ describe("google sign-in", () => {
     expect(state.google).toBe("idle");
     expect(notices(state)).toEqual(["Google conectado"]);
     expect(state.messages).toHaveLength(1);
-    expect(state.messages[0]).toMatchObject({ kind: "notice", label: "", agent: "system" });
+    expect(state.messages[0]).toMatchObject({ kind: "notice", label: "", agent: "system", open: false });
   });
 
   it("a partial grant names the service and suggests reconnecting", () => {
@@ -311,6 +311,29 @@ describe("google sign-in", () => {
     expect(text).toContain("GOOGLE_CLIENT_ID");
     expect(text).toContain("GOOGLE_CLIENT_SECRET");
     expect(text).toContain("config/.env");
+  });
+
+  const replies = (state: UiState) => state.messages.filter((m) => m.kind === "agent").map((m) => m.text);
+
+  it("a notice during a streamed reply neither duplicates nor splits it", () => {
+    const state = apply(
+      turnStarted(true),
+      token("jarvis", "Hel"),
+      google("failed", { reason: "timeout" }),
+      token("jarvis", "lo"),
+      turnResult("Hello"),
+    );
+
+    expect(replies(state)).toEqual(["Hello"]);
+    expect(notices(state)).toHaveLength(1);
+    expect(state.messages.some((m) => m.open)).toBe(false);
+  });
+
+  it("a notice between the last token and the result keeps a single reply", () => {
+    const state = apply(turnStarted(true), token("jarvis", "Hello"), google("connected"), turnResult("Hello"));
+
+    expect(replies(state)).toEqual(["Hello"]);
+    expect(notices(state)).toEqual(["Google conectado"]);
   });
 
   const reasons: [string, RegExp][] = [

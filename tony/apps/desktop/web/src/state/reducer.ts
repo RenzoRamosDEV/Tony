@@ -115,30 +115,32 @@ function closeAll(messages: ChatMessage[]): ChatMessage[] {
   return messages.some((m) => m.open) ? messages.map((m) => (m.open ? { ...m, open: false } : m)) : messages;
 }
 
+function append(state: UiState, messages: ChatMessage[], message: Omit<ChatMessage, "id" | "colour">): UiState {
+  const added: ChatMessage = { ...message, id: state.nextId, colour: AGENT_COLOURS[message.agent] ?? NEUTRAL };
+  return { ...state, messages: [...messages, added], nextId: state.nextId + 1 };
+}
+
 function addMessage(state: UiState, kind: MessageKind, agent: string, label: string, text: string, open = false): UiState {
-  const message: ChatMessage = {
-    id: state.nextId,
-    kind,
-    agent,
-    label,
-    colour: AGENT_COLOURS[agent] ?? NEUTRAL,
-    text,
-    open,
-  };
-  return { ...state, messages: [...closeAll(state.messages), message], nextId: state.nextId + 1 };
+  return append(state, closeAll(state.messages), { kind, agent, label, text, open });
+}
+
+// A notice leaves the streaming reply open so its later tokens and result still reach it.
+function addNotice(state: UiState, text: string): UiState {
+  return append(state, state.messages, { kind: "notice", agent: "system", label: "", text, open: false });
 }
 
 function growMessage(state: UiState, agent: string, text: string): UiState {
-  const last = state.messages[state.messages.length - 1];
-  if (last === undefined || !last.open || last.agent !== agent) {
+  const active = state.messages.find((m) => m.open);
+  if (active === undefined || active.agent !== agent) {
     return addMessage(state, "agent", agent, title(agent), text, true);
   }
-  return { ...state, messages: [...state.messages.slice(0, -1), { ...last, text: last.text + text }] };
+  const messages = state.messages.map((m) => (m === active ? { ...m, text: m.text + text } : m));
+  return { ...state, messages };
 }
 
 function finishTurn(state: UiState, agent: string, text: string): UiState {
   const ended = { ...state, writes: true };
-  if (state.messages[state.messages.length - 1]?.open) {
+  if (state.messages.some((m) => m.open)) {
     return { ...ended, messages: closeAll(state.messages) };
   }
   return text ? addMessage(ended, "agent", agent, title(agent), text) : ended;
@@ -186,7 +188,7 @@ function onGoogleAuth(state: UiState, event: GoogleAuthEvent): UiState {
   if (event.reason === "in_progress") {
     return state;
   }
-  return { ...addMessage(state, "notice", "system", "", googleNotice(event)), google: "idle" };
+  return { ...addNotice(state, googleNotice(event)), google: "idle" };
 }
 
 function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
