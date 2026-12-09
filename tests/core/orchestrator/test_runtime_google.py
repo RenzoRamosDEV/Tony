@@ -22,6 +22,7 @@ from tony.core.google.scopes import REQUESTED_SCOPES
 from tony.core.guard.pin import PinStore
 from tony.core.orchestrator.runtime import CoreRuntime
 
+PIN = "4821"
 NO_PIN = SHIPPED_POLICY_YAML.replace("pin_required: true", "pin_required: false")
 DONE = {"resumen": "hecho", "datos": None, "pasos": [], "errores": []}
 NOW = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
@@ -44,8 +45,18 @@ def response(scope=ALL_SCOPES):
     }
 
 
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
 class Harness:
-    def __init__(self, tmp_path, *, chat=None, policy=NO_PIN, client=True, **google) -> None:
+    def __init__(
+        self, tmp_path, *, chat=None, policy=NO_PIN, client=True, clock=None, **google
+    ) -> None:
         self.home, _ = make_tony_home(tmp_path, policy=policy)
         self.user = tmp_path / "user"
         self.user.mkdir()
@@ -62,6 +73,7 @@ class Harness:
             chat_engine=chat or FakeChatEngine(),
             engine=FakeModelEngine([Final(structured=DONE)]),
             environ=environ,
+            monotonic=clock or Clock(),
             google_ports=lambda: fake_ports(self.listener, self.browser, self.endpoint),
             google_clock=fixed_clock(NOW),
         )
@@ -124,6 +136,47 @@ async def test_locked_session_refuses(tmp_path):
 
     assert events == [("failed", "locked", None, {})]
     assert harness.browser.urls == []
+
+
+def pin_harness(tmp_path, clock):
+    harness = Harness(
+        tmp_path, policy=SHIPPED_POLICY_YAML, clock=clock, chat=FakeChatEngine([Say("ok")])
+    )
+    PinStore(harness.home).set(PIN)
+    return harness
+
+
+async def unlocked_then_idle_for(harness, clock, minutes):
+    harness.send(type="unlock", pin=PIN)
+    harness.send(type="send_message", text="hola")
+    await harness.until(lambda: harness.of("result"))
+    clock.now += minutes * 60
+
+
+async def test_idle_session_relocks_before_connecting_without_a_chat_message(tmp_path):
+    clock = Clock()
+    harness = pin_harness(tmp_path, clock)
+    async with harness:
+        await unlocked_then_idle_for(harness, clock, 30)
+        harness.send(type="connect_google")
+        events = await harness.final()
+
+    assert harness.of("auth")[-1]["state"] == "locked"
+    assert harness.of("auth")[-1]["reason"] == "idle"
+    assert events == [("failed", "locked", None, {})]
+    assert harness.browser.urls == []
+
+
+async def test_session_active_within_the_idle_limit_connects(tmp_path):
+    clock = Clock()
+    harness = pin_harness(tmp_path, clock)
+    async with harness:
+        await unlocked_then_idle_for(harness, clock, 29)
+        harness.send(type="connect_google")
+        events = await harness.final()
+
+    assert [e["reason"] for e in harness.of("auth")] == ["start", "unlocked"]
+    assert events == [("pending", None, None, {}), ("connected", None, None, {})]
 
 
 async def test_success_publishes_pending_then_connected_and_writes_files(tmp_path):

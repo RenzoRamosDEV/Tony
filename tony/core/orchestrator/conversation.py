@@ -78,11 +78,15 @@ class Conversation:
     def reply_mode(self) -> ReplyMode:
         return self.preferences.reply_mode() or self._config.reply_mode
 
-    async def handle(self, text: str, origin: Origin = "text") -> str | None:
-        """Answer one user message; returns the reply, or None when the model failed."""
+    def note_activity(self) -> None:
+        """Count a user action towards Edith's idle limit, publishing the relock it may cause."""
         relocked = self._gate.session.touch()
         if relocked is not None:
             self._publish(core_events.auth(*relocked))
+
+    async def handle(self, text: str, origin: Origin = "text") -> str | None:
+        """Answer one user message; returns the reply, or None when the model failed."""
+        self.note_activity()
         message, mode = self._split_mode(text)
         self._announce_turn(origin, mode)
         conversation_id = self._conversation_id

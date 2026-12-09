@@ -285,6 +285,7 @@ class CoreRuntime:
             self._connect_google()
 
     def _connect_google(self) -> None:
+        self.conversation.note_activity()
         if not self.session.unlocked:
             self._publish(core_events.google_auth("failed", reason="locked"))
             return

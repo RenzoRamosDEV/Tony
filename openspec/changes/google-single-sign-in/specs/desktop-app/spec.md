@@ -61,6 +61,10 @@ The core SHALL refuse `connect_google` with a `failed` `google_auth` event of re
 - **WHEN** the Edith session is locked and the core receives `connect_google`
 - **THEN** a `google_auth` event with `state: "failed"` and `reason: "locked"` is published and no browser is opened
 
+#### Scenario: Session idle past the lock limit
+- **WHEN** the session was unlocked but no user action happened for `lock_after_min` minutes and the core receives `connect_google`
+- **THEN** an `auth` event with `state: "locked"` and `reason: "idle"` is published, then a `google_auth` `failed` event with `reason: "locked"`, and no browser is opened
+
 #### Scenario: Second attempt while pending
 - **WHEN** an attempt is pending and the core receives another `connect_google`
 - **THEN** a `google_auth` event with `state: "failed"` and `reason: "in_progress"` is published and the pending attempt continues
