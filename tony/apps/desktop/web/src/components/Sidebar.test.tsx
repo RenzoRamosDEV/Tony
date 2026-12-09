@@ -53,11 +53,28 @@ describe("Sidebar", () => {
     expect(onCommand).toHaveBeenCalledWith({ type: "connect_google" });
   });
 
-  it("disables sign-in during OAuth and displays connected profile initials", () => {
-    show({ google: "pending", account: { connected: true, name: "Cuenta Prueba", picture: null } });
+  it.each(["idle", "pending"])("hides sign-in for a named connected account while %s", (google) => {
+    show({ google, account: { connected: true, name: "Cuenta Prueba", picture: null } });
     expect(screen.getByText("CP")).toBeInTheDocument();
     expect(screen.getByText("Conectado con Google")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Conectar|Reconectar|Conectando/ })).not.toBeInTheDocument();
+  });
+
+  it("offers reconnection for an account without a profile name", () => {
+    const { onCommand } = show({ account: { connected: true, name: null, picture: null } });
+    expect(screen.getByText("Conectado con Google")).toBeInTheDocument();
+    const reconnect = screen.getByRole("button", { name: "Reconectar" });
+    expect(reconnect).toHaveAttribute("title", "Vuelve a conectar para mostrar tu nombre y foto");
+    expect(screen.queryByRole("button", { name: "Conectar con Google" })).not.toBeInTheDocument();
+    fireEvent.click(reconnect);
+    expect(onCommand.mock.calls).toEqual([[{ type: "connect_google" }]]);
+  });
+
+  it.each([false, true])("disables Google authentication during OAuth (connected: %s)", (connected) => {
+    const { onCommand } = show({ google: "pending", account: { connected, name: null, picture: null } });
     expect(screen.getByRole("button", { name: "Conectando con Google…" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Conectando con Google…" }));
+    expect(onCommand).not.toHaveBeenCalled();
   });
 
   it("exposes a working collapse control for the narrow layout", () => {

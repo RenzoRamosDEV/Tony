@@ -33,7 +33,8 @@ export function Sidebar({ conversations, activeId, account, google, onCommand, o
     setExpanded(false);
     if (id === null) setQuery("");
   };
-  const googleLabel = google === "pending" ? "Conectando con Google…" : "Conectar con Google";
+  const needsProfile = account.connected && account.name === null;
+  const googleLabel = google === "pending" ? "Conectando con Google…" : needsProfile ? "Reconectar" : "Conectar con Google";
 
   return (
     <aside className="sidebar" aria-label="Conversaciones" data-expanded={expanded}>
@@ -65,8 +66,9 @@ export function Sidebar({ conversations, activeId, account, google, onCommand, o
           <div className="account-details">
             <span className="account-name">{account.name?.trim() || "Tu cuenta"}</span>
             <span className="account-status">{account.connected ? "Conectado con Google" : "Sin conectar"}</span>
-            {/* Reconnect remains available for google_auth notices about missing scopes. */}
-            <button type="button" className="google-connect" disabled={google === "pending"} onClick={() => onCommand({ type: "connect_google" })}>{googleLabel}</button>
+            {(!account.connected || needsProfile) && (
+              <button type="button" className="google-connect" disabled={google === "pending"} title={needsProfile ? "Vuelve a conectar para mostrar tu nombre y foto" : undefined} onClick={() => onCommand({ type: "connect_google" })}>{googleLabel}</button>
+            )}
           </div>
           <button type="button" className="icon-button" aria-label="Ajustes" title="Próximamente" disabled><Icon name="gear" /></button>
         </div>

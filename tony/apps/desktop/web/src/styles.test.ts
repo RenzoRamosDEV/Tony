@@ -58,6 +58,17 @@ describe("single theme", () => {
 });
 
 describe("colour contrast", () => {
+  it("gives conversation titles more emphasis than headings and AA contrast", () => {
+    const item = block(/\.conversation-item \{[^}]*\}/);
+    const title = variable(theme, "--conversation-fg");
+    expect(item).toContain("color: var(--conversation-fg)");
+    expect(contrast(title, surface())).toBeGreaterThanOrEqual(4.5);
+    expect(luminance(title)).toBeGreaterThan(luminance(variable(theme, "--muted")));
+    expect(luminance(title)).toBeLessThan(luminance(variable(theme, "--fg")));
+    expect(block(/\.conversation-active \{[^}]*\}/)).toContain("color: var(--fg)");
+    expect(block(/\.conversation-group h2 \{[^}]*\}/)).toContain("color: var(--muted)");
+  });
+
   it.each(["--fg", "--muted", "--warn", "--accent"])("%s meets WCAG AA over bg and surface", (name) => {
     expect(contrast(variable(theme, name), bg())).toBeGreaterThanOrEqual(4.5);
     expect(contrast(variable(theme, name), surface())).toBeGreaterThanOrEqual(4.5);
@@ -75,6 +86,17 @@ describe("colour contrast", () => {
 });
 
 describe("accessibility", () => {
+  it("moves the textarea focus indicator to the outer composer", () => {
+    const input = block(/\.chat-form textarea \{[^}]*\}/);
+    expect(input).toContain("border: none");
+    expect(input).toContain("background: transparent");
+    expect(input).toContain("outline: none");
+    const form = block(/\.chat-form:focus-within \{[^}]*\}/);
+    expect(form).toContain("border-color: var(--accent)");
+    expect(form).toContain("outline: 2px solid var(--accent)");
+    expect(contrast(variable(theme, "--accent"), variable(theme, "--input"))).toBeGreaterThanOrEqual(3);
+  });
+
   it("draws a visible focus ring", () => {
     expect(block(/:focus-visible \{[^}]*\}/)).toMatch(/outline:\s*2px solid var\(--accent\)/);
   });

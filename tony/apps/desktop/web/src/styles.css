@@ -3,6 +3,7 @@
   --surface: #141416;
   --input: #19191c;
   --fg: #e5e7eb;
+  --conversation-fg: #c9cad0;
   --muted: #9b9ba3;
   --subtle: #8b8b93;
   --accent: #2dd4bf;
@@ -349,7 +350,7 @@ pre {
   padding: 10px;
   border-left: 2px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--conversation-fg);
   font-size: 0.8125rem;
   font-weight: 400;
   text-align: left;
@@ -566,6 +567,12 @@ pre {
   border-radius: var(--radius);
 }
 
+.chat-form:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .chat-form textarea {
   grid-column: 2;
   min-width: 0;
@@ -577,6 +584,8 @@ pre {
   padding: 8px 4px;
   border: none;
   background: transparent;
+  /* The enclosing form provides the focus indicator. */
+  outline: none;
   line-height: 1.5;
 }
 
