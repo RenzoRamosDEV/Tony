@@ -1,6 +1,7 @@
 import logging
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -10,6 +11,13 @@ from tony.core.google.loopback import LoopbackListener
 from tony.core.google.ports import Callback
 
 STATE = "state-123"
+
+
+def assert_socket_closed(connection):
+    try:
+        assert connection.recv(1) == b""
+    except ConnectionResetError:
+        pass
 
 
 class Running:
@@ -156,3 +164,63 @@ def test_valid_callback_within_a_sub_second_timeout():
     running.get(f"?state={STATE}&code=quick")
 
     assert running.join() == Callback(code="quick")
+
+
+@pytest.mark.parametrize("partial_request", [b"", b"GET / HTTP/1.1\r\nHost: localhost\r\n"])
+def test_idle_connection_does_not_block_valid_callback(partial_request):
+    running = Running(timeout=0.8)
+    idle = socket.create_connection(("127.0.0.1", running.port), timeout=1)
+    try:
+        idle.sendall(partial_request)
+        started = time.monotonic()
+
+        status, _ = running.get(f"?state={STATE}&code=after-idle")
+
+        assert status == 200
+        assert running.join() == Callback(code="after-idle")
+        assert time.monotonic() - started < 0.6
+        assert_socket_closed(idle)
+    finally:
+        idle.close()
+        running.join()
+
+
+def test_idle_connection_does_not_extend_global_timeout(capfd, caplog):
+    caplog.set_level(logging.DEBUG)
+    started = time.monotonic()
+    running = Running(timeout=0.2)
+    idle = socket.create_connection(("127.0.0.1", running.port), timeout=1)
+    try:
+        running.thread.join(0.6)
+
+        assert not running.thread.is_alive()
+        assert running.result is None
+        assert 0.15 <= time.monotonic() - started < 0.7
+        assert_socket_closed(idle)
+        with pytest.raises(OSError), socket.create_connection(("127.0.0.1", running.port), 1):
+            pass
+        assert capfd.readouterr() == ("", "")
+        assert caplog.text == ""
+    finally:
+        idle.close()
+        running.join()
+
+
+def test_close_releases_idle_connection_and_pending_wait():
+    running = Running(timeout=2)
+    running.get("?state=wrong")
+    idle = socket.create_connection(("127.0.0.1", running.port), timeout=1)
+    try:
+        started = time.monotonic()
+
+        running.listener.close()
+        running.thread.join(0.5)
+
+        assert not running.thread.is_alive()
+        assert running.result is None
+        assert time.monotonic() - started < 0.6
+        assert_socket_closed(idle)
+        running.listener.close()
+    finally:
+        idle.close()
+        running.join()

@@ -60,10 +60,16 @@ def inspect(
         "client_secret": client.secret,
     }
     try:
-        endpoint.token(form)
+        response = endpoint.token(form)
     except TokenEndpointError as error:
         return replace(known, state="expired" if error.code == "invalid_grant" else "unverified")
     except EndpointUnreachable:
+        return replace(known, state="unverified")
+    if (
+        not isinstance(response, dict)
+        or not isinstance(response.get("access_token"), str)
+        or not response["access_token"]
+    ):
         return replace(known, state="unverified")
     return known
 
@@ -74,7 +80,12 @@ def _problem(
     tokens: dict[str, dict[str, Any] | None],
 ) -> str | None:
     installed = (client_file or {}).get("installed")
-    if not isinstance(installed, dict) or installed.get("client_id") != client.id:
+    if not isinstance(installed, dict) or any(
+        not isinstance(installed.get(field), str)
+        or not installed[field]
+        or installed[field] != expected
+        for field, expected in (("client_id", client.id), ("client_secret", client.secret))
+    ):
         return "client_file"
     calendar, gmail, drive = (tokens[s] or {} for s in ("calendar", "gmail", "drive"))
     if not calendar.get("access_token"):

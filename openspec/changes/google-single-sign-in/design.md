@@ -34,6 +34,7 @@
 ## Decisions
 
 ### D1. Stdlib OAuth flow instead of `google-auth-oauthlib`
+- Loopback uses `ThreadingHTTPServer` with daemon request threads and a per-handler read timeout. The wait uses a completion event and a monotonic global deadline, independent of request reads. Close stops the accept loop, shuts down active sockets, joins the server and handler threads and releases any pending wait; repeated close is harmless. Request logging stays silenced, including disconnects during shutdown.
 - Choice: `http.server` (loopback listener, request logging silenced so `?code=…&state=…` never reaches stderr), `urllib.request` (form-encoded token/refresh/revoke POSTs: `grant_type=authorization_code` for the exchange, `grant_type=refresh_token` for the refresh), `secrets` + `hashlib` + `base64` (state, PKCE S256), `webbrowser` (browser).
 - Why: the flow is three HTTP calls plus a one-shot listener (~150 lines); the library would add `google-auth`, `oauthlib`, `requests-oauthlib`, `requests` to a desktop app that otherwise needs none of them, and it hides the exchange behind objects that are harder to fake.
 - Alternative rejected: `google-auth-oauthlib.InstalledAppFlow.run_local_server` — less code, but heavier dependency tree, and its local server/browser are not injectable without monkeypatching.
@@ -100,6 +101,7 @@ connection.json                        {connected_at, scopes, client_fingerprint
 - `disconnect` is CLI-only and destructive only to Tony's own files; no confirmation either.
 
 ### D9. Event shape and page presentation
+- Validate the exchange before constructing `T`: both tokens must be non-empty strings, and `expires_in` must be a finite positive number (excluding booleans). Reuse `no_refresh_token` for a missing/invalid refresh token and `exchange_failed` without detail for other malformed responses, preserving the existing reason set and UI mappings. Convert seconds to integer milliseconds after multiplication, retaining fractional seconds. A failed validation never reaches the file-writing step.
 - One event type `google_auth` with a fixed field set (`state`, `reason`, `detail`, `missing_scopes`), nullable fields always present — easy to type in `bridge/types.ts` and to golden-test.
 - Not added to `EventReplay`: a reopened page does not need to re-show a past notice; a pending attempt finishes within 300 s anyway.
 - Page: a small icon button in `TitleBar` (generic account icon plus accessible name; no Google brand asset), and a `notice` message kind in the chat list. No new panel, consistent with the minimal chat layout.
@@ -107,6 +109,7 @@ connection.json                        {connected_at, scopes, client_fingerprint
 - Failure reasons (closed set): `not_configured`, `locked`, `in_progress`, `browser_unavailable`, `denied`, `authorization_failed`, `timeout`, `exchange_failed`, `no_refresh_token`, `write_failed`. `detail` carries missing variable names (space-separated) or Google's `error` code only.
 
 ### D10. Status verifies with a discarded refresh
+- An HTTP success is insufficient: only an object containing a non-empty string `access_token` confirms a valid refresh. Missing, empty or wrongly typed tokens and non-object responses produce `unverified`; no response values are included in diagnostics and no files change.
 - A refresh request is the only reliable way to detect the Testing-mode 7-day expiry (`invalid_grant`). The new access token is discarded so status never writes files that a running server may also write.
 - Network failure → `unverified`, exit 1 (status is a health check; non-zero means "not known healthy").
 
@@ -116,7 +119,7 @@ connection.json                        {connected_at, scopes, client_fingerprint
 ### D12. Atomic private writes, per file
 - `tempfile.mkstemp(dir=target.parent)` → write → `flush`/`fsync` → `os.replace`; directories `0700`, files `0600` via `os.chmod` when `os.name == "posix"`. On Windows the files inherit the user-profile ACL (`%USERPROFILE%\.config\...`), which already excludes other users; no ACL editing.
 - Write order: delete the existing `connection.json` first, then token files, then `oauth-client.json`, stray-file removal, and `connection.json` last, so `connection.json` present ⇒ the rest was written by the same attempt. A crash mid-way leaves status reporting `incomplete` (token files without `connection.json`), never the old connection over mixed files.
-- Status validates the five files before refreshing (client file shape and id, Calendar `access_token`, Drive integer `expiry_date`, one shared `refresh_token`) and reports `invalid` with the problem, sending nothing.
+- Status validates the five files before refreshing (client file shape, non-empty string id and secret both matching configuration, Calendar `access_token`, Drive integer `expiry_date`, one shared `refresh_token`) and reports `invalid` with the problem, sending nothing. Invalid installed client fields reuse `client_file`.
 
 ### Desktop sequence
 ```mermaid
@@ -139,8 +142,8 @@ sequenceDiagram
 ### Testing strategy
 - Fakes (preferred): `FakeListener` (scripted callbacks, records bound host), `FakeBrowser` (records URL, can fail), `FakeTokenEndpoint` (scripted responses/errors, records forms), fixed clock and seeded randomness for state/verifier.
 - Golden files under `tests/golden/google/` for `oauth-client.json`, `calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json`, `connection.json`, and for the `google_auth` event sequence.
-- One real loopback test binds `127.0.0.1:0` and sends requests with `urllib` to localhost only (no external network), with a short injected timeout.
-- Equivalence classes / boundaries: scope subsets (none, each service, all), `expires_in` 0 and large, verifier length 43/128, missing one/both variables, timeout just before/after.
+- Real loopback tests bind `127.0.0.1:0` and send requests with `urllib` to localhost only (no external network), with short injected deadlines. Idle sockets and incomplete headers must not block a later callback or extend the deadline; close must release sockets and a pending wait. Logging remains silent.
+- Equivalence classes / boundaries: scope subsets (none, each service, all), positive integer/fractional `expires_in`, rejected zero/negative/non-numeric/non-finite/boolean expiry, missing/empty/non-string tokens, verifier length 43/128, missing one/both variables, timeout just before/after. Stored id/secret tests cover missing, empty, wrongly typed and mismatched values; invalid refresh responses never count as healthy and leave files unchanged.
 - Error guessing: extra fields in the token response, `scope` missing from the response (treat as nothing granted), duplicate callbacks, stray Gmail file, read-only directory.
 - Suites run in chunks (one directory or file per `pytest` invocation) because of low memory; mutation runs scoped to the new/changed modules with a 3-minute cap.
 

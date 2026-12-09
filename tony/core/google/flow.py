@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import math
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -94,13 +95,25 @@ def connect(
         return Failed("exchange_failed", error.code)
     except EndpointUnreachable:
         return Failed("exchange_failed")
-    if not response.get("refresh_token"):
+    if not isinstance(response, dict):
+        return Failed("exchange_failed")
+    if not isinstance(response.get("refresh_token"), str) or not response["refresh_token"]:
         return Failed("no_refresh_token")
+    expires_in = response.get("expires_in")
+    if (
+        not isinstance(response.get("access_token"), str)
+        or not response["access_token"]
+        or not isinstance(expires_in, (int, float))
+        or isinstance(expires_in, bool)
+        or expires_in <= 0
+        or (isinstance(expires_in, float) and not math.isfinite(expires_in))
+    ):
+        return Failed("exchange_failed")
     now_ms = int(clock().timestamp() * 1000)
     token = {
-        "access_token": response.get("access_token", ""),
+        "access_token": response["access_token"],
         "refresh_token": response["refresh_token"],
-        "expiry_date": now_ms + int(response.get("expires_in", 0)) * 1000,
+        "expiry_date": now_ms + int(expires_in * 1000),
         "scope": response.get("scope", ""),
         "token_type": "Bearer",
     }

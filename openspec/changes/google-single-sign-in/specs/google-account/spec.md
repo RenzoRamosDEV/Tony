@@ -52,7 +52,7 @@ A connect attempt SHALL listen on `127.0.0.1` on an ephemeral port, open the sys
 - **THEN** the attempt fails with reason `browser_unavailable`, the listener is closed and no file is written
 
 ### Requirement: Loopback callback handling
-The listener SHALL accept the first request whose `state` matches, answer it with a short local page telling the user to return to Tony, and close. A callback with `error=access_denied` SHALL fail with `denied`, any other `error` with `authorization_failed`; requests with a wrong or missing `state` SHALL be answered with an error page and ignored. With no valid callback within 300 seconds the attempt SHALL fail with `timeout`.
+The listener SHALL accept the first request whose `state` matches, answer it with a short page telling the user to return to Tony, and close. `error=access_denied` SHALL fail with `denied`, any other `error` with `authorization_failed`; a wrong or missing `state` SHALL get an error page and be ignored. With no valid callback within 300 seconds the attempt SHALL fail with `timeout`. Idle connections SHALL NOT block a callback or extend the deadline; closing SHALL free all sockets and threads.
 
 #### Scenario: Valid callback
 - **WHEN** the browser is redirected to `http://127.0.0.1:<port>/?state=<state>&code=<code>`
@@ -70,6 +70,18 @@ The listener SHALL accept the first request whose `state` matches, answer it wit
 - **WHEN** no valid callback arrives within 300 seconds (injectable for tests)
 - **THEN** the attempt fails with reason `timeout`, the listener is closed and no file is written
 
+#### Scenario: Idle connection followed by a valid callback
+- **WHEN** a socket is opened without sending complete request headers, then another connection sends a valid callback
+- **THEN** the valid callback completes promptly, and closing the listener releases both connections
+
+#### Scenario: Idle connection without a callback
+- **WHEN** a socket remains open without sending request headers and no valid callback arrives
+- **THEN** the wait returns no callback at the configured global deadline, and closing the listener releases the idle socket and its handler
+
+#### Scenario: Close during a pending wait
+- **WHEN** the listener is closed while waiting with an idle connection
+- **THEN** the wait ends promptly, all sockets and handler threads are released, and closing it again is harmless
+
 ### Requirement: Loopback requests not logged
 The loopback listener SHALL NOT log requests: no request line, query string, code or state reaches stdout, stderr or the logging system.
 
@@ -78,7 +90,7 @@ The loopback listener SHALL NOT log requests: no request line, query string, cod
 - **THEN** nothing containing the code, the state or the request query is written to stdout, stderr or the logging system
 
 ### Requirement: Authorization code exchange
-The code SHALL be exchanged by a form-encoded POST to `https://oauth2.googleapis.com/token` of exactly `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `client_secret` and the same `redirect_uri`. A failure response or network error SHALL fail with `exchange_failed`, carrying only Google's `error` code if any. A successful response without a `refresh_token` SHALL fail with reason `no_refresh_token`. A failed exchange SHALL write no file.
+The code SHALL be exchanged by a form-encoded POST to `https://oauth2.googleapis.com/token` of exactly `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `client_secret` and the same `redirect_uri`. Success SHALL require non-empty string `access_token` and `refresh_token` and a positive numeric `expires_in`. A bad `refresh_token` SHALL fail with `no_refresh_token`, anything else with `exchange_failed` (at most Google's `error` code). A failed exchange SHALL write no file.
 
 #### Scenario: Successful exchange
 - **WHEN** the token endpoint answers 200 with `access_token`, `refresh_token`, `expires_in: 3599`, `scope` and `token_type: "Bearer"` at time `T` ms since epoch
@@ -95,6 +107,18 @@ The code SHALL be exchanged by a form-encoded POST to `https://oauth2.googleapis
 #### Scenario: No refresh token
 - **WHEN** the token endpoint answers 200 without `refresh_token`
 - **THEN** the attempt fails with reason `no_refresh_token` and no file is written
+
+#### Scenario: Invalid exchange fields
+- **WHEN** the token endpoint answers 200 with a missing, empty or non-string `access_token`, or a missing, null, non-numeric, boolean, non-finite or non-positive `expires_in`
+- **THEN** the attempt returns a controlled failure with reason `exchange_failed` and no detail, and no file is created or changed
+
+#### Scenario: Invalid refresh token in an exchange
+- **WHEN** the token endpoint answers 200 with an empty or non-string `refresh_token`
+- **THEN** the attempt fails with reason `no_refresh_token` and no file is created or changed
+
+#### Scenario: Fractional expiry
+- **WHEN** an otherwise valid exchange response has `expires_in: 0.5` at time `T` ms since epoch
+- **THEN** the resulting credential has integer `expiry_date` equal to `T + 500`
 
 ### Requirement: Tony-managed Google credential files
 After a successful exchange Tony SHALL first delete an existing `connection.json`, then write, under `<HOME>/.config/tony/google/` (`HOME` resolved as for `tool.json` placeholders): `oauth-client.json`, `calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json` and `connection.json`, creating missing directories. It SHALL NOT write a `gcp-oauth.keys.json` anywhere.
@@ -160,15 +184,19 @@ When Google grants only some of the requested scopes, the connect attempt SHALL 
 - **THEN** the result is connected with an empty missing-scopes report
 
 ### Requirement: Google connection status
-Status SHALL report from the Tony-managed files: connected or not (three token files with a `refresh_token`), `connected_at`, missing scopes per service, whether the client matches the fingerprint, and stray login files. It SHALL verify the refresh token with one form-encoded POST to the token endpoint of exactly `grant_type=refresh_token`, `refresh_token`, `client_id` and `client_secret`, discarding the new access token.
+Status SHALL report from the Tony-managed files: connected or not, `connected_at`, missing scopes per service, whether the client matches the fingerprint, and stray login files. It SHALL check the refresh token with one form-encoded POST of exactly `grant_type=refresh_token`, `refresh_token`, `client_id` and `client_secret`, discarding the new access token. Only a response object with a non-empty string `access_token` SHALL count as valid; else status SHALL report `unverified`.
 
 #### Scenario: Not connected
 - **WHEN** `connection.json` or any token file is missing
 - **THEN** status reports not connected and lists which of `calendar`, `gmail` and `drive` lack a token, and sends no request
 
 #### Scenario: Refresh still valid
-- **WHEN** Tony is connected and the token endpoint answers the refresh request with 200
+- **WHEN** Tony is connected and the token endpoint answers the refresh request with 200 and a non-empty string `access_token`
 - **THEN** status reports the connection as valid and no credential file is changed
+
+#### Scenario: Invalid refresh response
+- **WHEN** the refresh endpoint returns `{}`, a non-object response, or a missing, empty, null or non-string `access_token`
+- **THEN** status reports the connection as unverified, does not report a healthy connection and leaves every credential file unchanged
 
 #### Scenario: Refresh expired
 - **WHEN** Tony is connected and the token endpoint answers the refresh request with `invalid_grant`
@@ -183,7 +211,7 @@ Status SHALL report from the Tony-managed files: connected or not (three token f
 - **THEN** status reports that the client changed and that a reconnect is required, and sends no refresh request
 
 ### Requirement: Google credential files validated before refresh
-Before any request, status SHALL check that `connection.json` exists (otherwise `incomplete` when some token file exists), that `oauth-client.json` is `{"installed": {...}}` with the configured client id, that the Calendar `access_token` is non-empty, that the Drive `expiry_date` is an integer, and that the three token files share one `refresh_token`. A failed check SHALL be reported as `invalid` naming the problem, with no request.
+Before any request, status SHALL check that `connection.json` exists (else `incomplete` when token files exist), that `oauth-client.json` is `{"installed": {...}}` with non-empty `client_id` and `client_secret` matching the configured client, that the Calendar `access_token` is non-empty, that the Drive `expiry_date` is an integer, and that all three tokens share one `refresh_token`. A failed check SHALL be reported as `invalid` naming the problem, with no request.
 
 #### Scenario: Incomplete connection
 - **WHEN** token files exist but `connection.json` is missing
@@ -192,6 +220,10 @@ Before any request, status SHALL check that `connection.json` exists (otherwise 
 #### Scenario: Invalid files
 - **WHEN** `oauth-client.json` is missing, the Drive `expiry_date` is not an integer, or the Gmail token's `refresh_token` differs from the Calendar one
 - **THEN** status reports the connection as invalid naming that problem, says to reconnect and sends no request
+
+#### Scenario: Invalid installed client secret
+- **WHEN** `oauth-client.json` has the configured `installed.client_id` but its `installed.client_secret` is missing, empty, non-string or different from the configured secret
+- **THEN** status reports `invalid` with problem `client_file`, sends no refresh request and leaves every file unchanged
 
 ### Requirement: Google disconnection
 Disconnect SHALL delete the Tony-written files (`oauth-client.json`, the three token files, `connection.json`) that exist and SHALL NOT touch any other file, including the old per-server files. With revocation requested it SHALL first send the refresh token to `https://oauth2.googleapis.com/revoke`; a failed revocation SHALL be reported and the local files SHALL still be deleted.

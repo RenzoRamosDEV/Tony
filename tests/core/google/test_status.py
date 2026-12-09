@@ -105,6 +105,53 @@ def test_valid_refresh_leaves_every_file_unchanged(connected):
     ]
 
 
+@pytest.mark.parametrize("field", ["client_id", "client_secret"])
+@pytest.mark.parametrize("value", [None, "", "different", 42, False, [], {}])
+def test_invalid_saved_client_rejected_before_refresh(connected, field, value):
+    installed = {"client_id": CLIENT.id, "client_secret": CLIENT.secret}
+    if value is None:
+        installed.pop(field)
+    else:
+        installed[field] = value
+    rewrite(connected.client_file, {"installed": installed})
+    before = snapshot(connected)
+    endpoint = FakeTokenEndpoint([{"access_token": "fake-refreshed"}])
+
+    status = inspect(connected, CLIENT, endpoint)
+
+    assert (status.state, status.problem) == ("invalid", "client_file")
+    assert not status.healthy
+    assert endpoint.forms == []
+    assert snapshot(connected) == before
+
+
+@pytest.mark.parametrize(
+    "response", [{}, {"refresh_token": "fake-refresh"}, None, [], "fake-response"]
+)
+def test_refresh_without_access_token_is_unverified(connected, response):
+    before = snapshot(connected)
+    endpoint = FakeTokenEndpoint([response])
+
+    status = inspect(connected, CLIENT, endpoint)
+
+    assert status.state == "unverified"
+    assert not status.healthy
+    assert len(endpoint.forms) == 1
+    assert snapshot(connected) == before
+
+
+@pytest.mark.parametrize("access_token", [None, "", 42, True, [], {}])
+def test_invalid_refreshed_access_token_is_unverified(connected, access_token):
+    before = snapshot(connected)
+    endpoint = FakeTokenEndpoint([{"access_token": access_token}])
+
+    status = inspect(connected, CLIENT, endpoint)
+
+    assert status.state == "unverified"
+    assert not status.healthy
+    assert snapshot(connected) == before
+
+
 def test_invalid_grant_is_expired(connected):
     status = inspect(connected, CLIENT, FakeTokenEndpoint([TokenEndpointError("invalid_grant")]))
 

@@ -149,7 +149,7 @@ def test_exchange_form_uses_code_verifier_client_and_same_redirect():
     }
 
 
-@pytest.mark.parametrize("expires_in", [0, 3599, 86400])
+@pytest.mark.parametrize("expires_in", [0.5, 1, 3599, 86400])
 def test_expiry_date_is_now_plus_expires_in(expires_in):
     result, *_ = run(endpoint=FakeTokenEndpoint([token_response(expires_in=expires_in)]))
 
@@ -264,13 +264,13 @@ def test_default_timeout_is_300_seconds():
 
 
 def test_default_clock_is_current_utc_time():
-    endpoint = FakeTokenEndpoint([token_response(expires_in=0)])
+    endpoint = FakeTokenEndpoint([token_response(expires_in=1)])
     before = int(datetime.now(UTC).timestamp() * 1000)
 
     result = connect(CLIENT, fake_ports(endpoint=endpoint))
 
     after = int(datetime.now(UTC).timestamp() * 1000)
-    assert before <= result.token["expiry_date"] <= after
+    assert before + 1000 <= result.token["expiry_date"] <= after + 1000
 
 
 def test_callback_without_code_or_error_is_authorization_failed():
@@ -280,11 +280,53 @@ def test_callback_without_code_or_error_is_authorization_failed():
     assert endpoint.forms == []
 
 
-def test_missing_access_token_and_expires_in_default_to_empty_and_now():
+def test_missing_access_token_and_expires_in_is_exchange_failed():
     response = token_response(access_token=None, expires_in=None)
     result, *_ = run(endpoint=FakeTokenEndpoint([response]))
 
-    assert (result.token["access_token"], result.token["expiry_date"]) == ("", NOW_MS)
+    assert result == Failed("exchange_failed")
+
+
+@pytest.mark.parametrize("field", ["access_token", "refresh_token", "expires_in"])
+@pytest.mark.parametrize("value", [None, "", 0, -1, True, [], {}])
+def test_invalid_token_fields_fail_without_writing_files(tmp_path, monkeypatch, field, value):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    response = token_response()
+    response[field] = value
+
+    result, listener, *_ = run(endpoint=FakeTokenEndpoint([response]))
+
+    reason = "no_refresh_token" if field == "refresh_token" else "exchange_failed"
+    assert result == Failed(reason)
+    assert listener.closed
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("field", ["access_token", "refresh_token", "expires_in"])
+def test_missing_required_token_field_fails(field):
+    response = token_response()
+    del response[field]
+
+    result, *_ = run(endpoint=FakeTokenEndpoint([response]))
+
+    reason = "no_refresh_token" if field == "refresh_token" else "exchange_failed"
+    assert result == Failed(reason)
+
+
+@pytest.mark.parametrize("value", ["3599", float("nan"), float("inf"), -float("inf")])
+def test_non_numeric_or_non_finite_expiry_is_exchange_failed(value):
+    result, *_ = run(endpoint=FakeTokenEndpoint([token_response(expires_in=value)]))
+
+    assert result == Failed("exchange_failed")
+
+
+@pytest.mark.parametrize("response", [None, [], "fake-response"])
+def test_non_object_token_response_is_exchange_failed(response):
+    result, *_ = run(endpoint=FakeTokenEndpoint([response]))
+
+    assert result == Failed("exchange_failed")
 
 
 @pytest.mark.parametrize("value", [Connected(token={}, missing={}), Failed("timeout")])
