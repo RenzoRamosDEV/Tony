@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 
 import pytest
 
@@ -43,8 +44,13 @@ def test_lock_is_exclusive_across_processes_and_released(tmp_path):
         holder.kill()
         holder.wait()
 
+    # Windows drops a dead process's byte-range locks asynchronously (LockFileEx docs),
+    # so the release is only observable after a short delay, not right after wait().
     with open(path, "a") as handle:
-        assert try_lock_file(handle)
+        deadline = time.monotonic() + 5
+        while not try_lock_file(handle):
+            assert time.monotonic() < deadline, "lock was not released after the holder died"
+            time.sleep(0.01)
         unlock_file(handle)
 
 
