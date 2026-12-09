@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.google import undeletable
 from tony.core.google.client import GoogleClient
-from tony.core.google.files import Connection, GoogleFiles, WriteFailed
+from tony.core.google.files import Connection, GoogleFiles, Removal, WriteFailed
 from tony.core.google.scopes import REQUESTED_SCOPES
 
 GOLDEN = Path(__file__).resolve().parents[2] / "golden" / "google"
@@ -216,9 +217,10 @@ def test_remove_deletes_exactly_the_five_files_and_reports_them(files):
     for path in unrelated:
         path.write_text("keep", encoding="utf-8")
 
-    removed = files.remove()
+    removal = files.remove()
 
-    assert sorted(p.relative_to(files.base).as_posix() for p in removed) == sorted(LAYOUT)
+    assert sorted(p.relative_to(files.base).as_posix() for p in removal.removed) == sorted(LAYOUT)
+    assert removal.failed == ()
     assert all_files(files.base) == ["gmail/notes.txt", "other.json"]
 
 
@@ -226,14 +228,32 @@ def test_remove_reports_only_existing_files(files):
     files.write(CLIENT, TOKEN, CONNECTED_AT)
     (files.base / "oauth-client.json").unlink()
 
-    removed = files.remove()
+    removed = files.remove().removed
 
     assert files.base / "oauth-client.json" not in removed
     assert len(removed) == 4
 
 
 def test_remove_with_nothing_is_empty(files):
-    assert files.remove() == []
+    assert files.remove() == Removal(removed=(), failed=())
+
+
+def test_remove_drops_the_connection_marker_first(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert files.remove().removed[0] == files.connection_file
+
+
+def test_one_undeletable_file_does_not_stop_the_others(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    stuck = files.token_files["gmail"]
+
+    with undeletable(stuck):
+        removal = files.remove()
+
+    assert removal.failed == (stuck,)
+    assert sorted(removal.removed) == sorted(p for p in files.owned_files if p != stuck)
+    assert [p for p in files.owned_files if p.exists()] == [stuck]
 
 
 def test_connection_is_immutable():

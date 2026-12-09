@@ -88,3 +88,9 @@ Verification note for this follow-up: the new tests failed against the previous 
 
 - Archive the change after review, syncing the deltas into `openspec/specs/`.
 - Optional, outside Tony: publish the Google Cloud app to Production to remove the 7-day refresh-token expiry.
+
+## 14. Review fixes: mixed accounts, malformed files, deletion and transport errors
+
+- [x] 14.1 Red: tests for the MCP start precondition (interrupted reconnect and malformed JSON keep the three Google servers from starting, fixed reason, no log file, retries re-check), non-string token fields, truncated or stalled endpoint bodies (including `tony google disconnect --revoke`), one undeletable file during disconnect, and listener or browser operating-system errors in the shared flow and the CLI.
+- [x] 14.2 Green: `McpManager` preconditions keyed by server name, defaulting to the Google credential check that runs `inspect` against an offline endpoint; string checks for token fields; `HTTPException`/`OSError` around both body reads; marker-first independent deletion with CLI exit 1; `listener_unavailable` and `browser_unavailable` for operational errors.
+- [x] 14.3 Verify the Google, MCP and CLI suites, ruff, scoped mutation testing and `openspec validate google-single-sign-in --strict`.

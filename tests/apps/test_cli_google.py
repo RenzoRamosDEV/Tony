@@ -3,9 +3,18 @@ from datetime import UTC, datetime
 import pytest
 from typer.testing import CliRunner
 
-from tests.fakes.google import FakeBrowser, FakeListener, FakeTokenEndpoint, fake_ports
+from tests.fakes.google import (
+    FakeBrowser,
+    FakeListener,
+    FakeTokenEndpoint,
+    Misbehaving,
+    RecordingEndpoint,
+    fake_ports,
+    undeletable,
+)
 from tony.apps.cli.main import create_app
 from tony.core.google.client import GoogleClient
+from tony.core.google.endpoint import GoogleTokenEndpoint
 from tony.core.google.files import GoogleFiles
 from tony.core.google.ports import Callback, EndpointUnreachable, TokenEndpointError
 from tony.core.google.scopes import REQUESTED_SCOPES
@@ -153,6 +162,18 @@ def test_connect_denied(user_home, tony_home):
     assert not files_of(user_home).base.exists()
 
 
+def test_connect_with_a_broken_listener_fails_without_traceback(user_home, tony_home):
+    configure(tony_home)
+    listener = FakeListener(bind_error=PermissionError(13, "fake-bind-refused"))
+
+    result = Harness(tony_home, listener=listener).run("connect")
+
+    assert result.exit_code == 1
+    assert result.stderr.strip() == "tony: google: listener_unavailable"
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert not files_of(user_home).base.exists()
+
+
 def test_connect_failure_detail_is_only_the_error_code(user_home, tony_home):
     configure(tony_home)
     endpoint = FakeTokenEndpoint([TokenEndpointError("invalid_grant")])
@@ -294,7 +315,7 @@ def test_disconnect_removes_files(user_home, tony_home):
     result = harness.run("disconnect")
 
     assert result.exit_code == 0
-    assert "Conexión con Google eliminada" in result.stdout
+    assert result.stdout.splitlines()[0] == "Conexión con Google eliminada"
     assert not any(path.exists() for path in files_of(user_home).owned_files)
     assert harness.endpoint.revoked == []
 
@@ -307,9 +328,29 @@ def test_disconnect_revoke_failure_still_removes(user_home, tony_home):
     result = harness.run("disconnect", "--revoke")
 
     assert result.exit_code == 0
-    assert "revocar" in result.stderr
+    assert result.stderr == "tony: google: no se pudo revocar el acceso en Google\n"
     assert harness.endpoint.revoked == [REFRESH]
     assert not any(path.exists() for path in files_of(user_home).owned_files)
+
+
+def test_disconnect_revoke_with_truncated_answer_still_removes(user_home, tony_home):
+    configure(tony_home)
+    connect_files(user_home)
+    truncated = Misbehaving(200, b"{", declared=50)
+
+    with RecordingEndpoint([truncated]) as server:
+        endpoint = GoogleTokenEndpoint(revoke_url=f"{server.url}/revoke", timeout=2)
+        app = create_app(
+            now=lambda: NOW, google_ports_factory=lambda: fake_ports(endpoint=endpoint)
+        )
+        result = CliRunner().invoke(
+            app, ["google", "disconnect", "--revoke"], env={"TONY_HOME": str(tony_home)}
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "revocar" in result.stderr
+    assert not any(path.exists() for path in files_of(user_home).owned_files)
+    assert REFRESH not in result.stdout + result.stderr
 
 
 def test_disconnect_revoke_success_reports_nothing_on_stderr(user_home, tony_home):
@@ -321,13 +362,28 @@ def test_disconnect_revoke_success_reports_nothing_on_stderr(user_home, tony_hom
     assert (result.exit_code, result.stderr) == (0, "")
 
 
+def test_disconnect_reports_an_undeletable_file_and_fails(user_home, tony_home):
+    configure(tony_home)
+    connect_files(user_home)
+    files = files_of(user_home)
+    stuck = files.client_file
+
+    with undeletable(stuck):
+        result = Harness(tony_home, endpoint=FakeTokenEndpoint()).run("disconnect")
+
+    assert result.exit_code == 1
+    assert f"tony: google: no se pudo borrar {stuck}" in result.stderr
+    assert f"borrado {files.connection_file}" in result.stdout
+    assert [p for p in files.owned_files if p.exists()] == [stuck]
+
+
 def test_disconnect_nothing_to_remove(user_home, tony_home):
     configure(tony_home)
 
     result = Harness(tony_home, endpoint=FakeTokenEndpoint()).run("disconnect")
 
     assert result.exit_code == 0
-    assert "Tony no estaba conectado a Google" in result.stdout
+    assert result.stdout == "Tony no estaba conectado a Google\n"
 
 
 def test_output_masks_client_id(tmp_path, tony_home, monkeypatch):

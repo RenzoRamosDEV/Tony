@@ -309,7 +309,16 @@ async def test_write_failure_is_reported(tmp_path):
 
 class BrokenListener(FakeListener):
     def bind(self, host):
-        raise OSError("address in use")
+        raise RuntimeError("unexpected")
+
+
+async def test_listener_os_error_is_reported_as_listener_unavailable(tmp_path):
+    listener = FakeListener(bind_error=OSError("address in use"))
+    async with Harness(tmp_path, listener=listener) as harness:
+        harness.send(type="connect_google")
+        events = await harness.final()
+
+    assert events[-1] == ("failed", "listener_unavailable", None, {})
 
 
 async def test_unexpected_error_still_ends_the_attempt(tmp_path):

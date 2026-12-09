@@ -18,6 +18,12 @@ class WriteFailed(Exception):
 
 
 @dataclass(frozen=True)
+class Removal:
+    removed: tuple[Path, ...]
+    failed: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
 class Connection:
     connected_at: str
     scopes: str
@@ -48,7 +54,7 @@ class GoogleFiles:
 
     @property
     def owned_files(self) -> list[Path]:
-        return [self.client_file, *self.token_files.values(), self.connection_file]
+        return [self.connection_file, self.client_file, *self.token_files.values()]
 
     def write(self, client: GoogleClient, token: dict[str, Any], connected_at: datetime) -> None:
         connection = {
@@ -105,11 +111,19 @@ class GoogleFiles:
     def read_client_file(self) -> dict[str, Any] | None:
         return _read_json(self.client_file)
 
-    def remove(self) -> list[Path]:
-        removed = [path for path in self.owned_files if path.is_file()]
-        for path in removed:
-            path.unlink()
-        return removed
+    def remove(self) -> Removal:
+        removed: list[Path] = []
+        failed: list[Path] = []
+        for path in self.owned_files:
+            if not path.is_file():
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                failed.append(path)
+            else:
+                removed.append(path)
+        return Removal(removed=tuple(removed), failed=tuple(failed))
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:

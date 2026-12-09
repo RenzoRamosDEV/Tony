@@ -48,8 +48,15 @@ A connect attempt SHALL listen on `127.0.0.1` on an ephemeral port, open the sys
 - **THEN** the listener accepts connections only on `127.0.0.1`
 
 #### Scenario: Browser unavailable
-- **WHEN** the system browser cannot be opened
+- **WHEN** the system browser cannot be opened, or opening it raises an operating-system error
 - **THEN** the attempt fails with reason `browser_unavailable`, the listener is closed and no file is written
+
+### Requirement: Loopback listener failure
+If the loopback listener cannot bind or fails while waiting with an operating-system error, the attempt SHALL fail with reason `listener_unavailable` and no detail, close the listener, send no request and write no file.
+
+#### Scenario: Port cannot be bound
+- **WHEN** binding the loopback listener raises an operating-system error
+- **THEN** the attempt fails with reason `listener_unavailable`, the listener is closed and no request is sent
 
 ### Requirement: Loopback callback handling
 The listener SHALL accept the first request whose `state` matches, answer it with a short page telling the user to return to Tony, and close. `error=access_denied` SHALL fail with `denied`, any other `error` with `authorization_failed`; a wrong or missing `state` SHALL get an error page and be ignored. With no valid callback within 300 seconds the attempt SHALL fail with `timeout`. Idle connections SHALL NOT block a callback or extend the deadline; closing SHALL free all sockets and threads.
@@ -211,7 +218,7 @@ Status SHALL report from the Tony-managed files: connected or not, `connected_at
 - **THEN** status reports that the client changed and that a reconnect is required, and sends no refresh request
 
 ### Requirement: Google credential files validated before refresh
-Before any request, status SHALL check that `connection.json` exists (else `incomplete` when token files exist), that `oauth-client.json` is `{"installed": {...}}` with non-empty `client_id` and `client_secret` matching the configured client, that the Calendar `access_token` is non-empty, that the Drive `expiry_date` is an integer, and that all three tokens share one `refresh_token`. A failed check SHALL be reported as `invalid` naming the problem, with no request.
+Before any request, status SHALL check that `connection.json` exists (else `incomplete` when token files exist), that `oauth-client.json` is `{"installed": {...}}` with non-empty `client_id` and `client_secret` matching the configured client, that the Calendar `access_token` is a non-empty string, that the Drive `expiry_date` is an integer, and that all three tokens share one non-empty string `refresh_token`. A failed check SHALL be reported as `invalid` naming the problem, with no request.
 
 #### Scenario: Incomplete connection
 - **WHEN** token files exist but `connection.json` is missing
@@ -221,12 +228,16 @@ Before any request, status SHALL check that `connection.json` exists (else `inco
 - **WHEN** `oauth-client.json` is missing, the Drive `expiry_date` is not an integer, or the Gmail token's `refresh_token` differs from the Calendar one
 - **THEN** status reports the connection as invalid naming that problem, says to reconnect and sends no request
 
+#### Scenario: Non-string token fields
+- **WHEN** a token's `refresh_token` is a list, number, object or boolean, or the Calendar `access_token` is a number
+- **THEN** status reports `invalid` with problem `refresh_token` or `calendar_access_token`, without crashing and with no request
+
 #### Scenario: Invalid installed client secret
 - **WHEN** `oauth-client.json` has the configured `installed.client_id` but its `installed.client_secret` is missing, empty, non-string or different from the configured secret
 - **THEN** status reports `invalid` with problem `client_file`, sends no refresh request and leaves every file unchanged
 
 ### Requirement: Google disconnection
-Disconnect SHALL delete the Tony-written files (`oauth-client.json`, the three token files, `connection.json`) that exist and SHALL NOT touch any other file, including the old per-server files. With revocation requested it SHALL first send the refresh token to `https://oauth2.googleapis.com/revoke`; a failed revocation SHALL be reported and the local files SHALL still be deleted.
+Disconnect SHALL delete the Tony-written files that exist, `connection.json` first, then `oauth-client.json` and the three token files, attempting each independently and reporting each one it cannot delete, and SHALL NOT touch any other file. With revocation requested it SHALL first send a string refresh token to `https://oauth2.googleapis.com/revoke`; a failed revocation SHALL be reported and the local files SHALL still be deleted.
 
 #### Scenario: Local disconnect
 - **WHEN** Tony is connected and disconnect runs without revocation
@@ -239,6 +250,14 @@ Disconnect SHALL delete the Tony-written files (`oauth-client.json`, the three t
 #### Scenario: Revoke fails
 - **WHEN** disconnect runs with revocation and the revoke endpoint cannot be reached
 - **THEN** the revocation failure is reported and the five files no longer exist
+
+#### Scenario: Revoke answer truncated or stalled
+- **WHEN** the revoke endpoint closes before the announced body ends, or stalls while sending an error body past the timeout
+- **THEN** the endpoint is treated as unreachable, the revocation failure is reported and the files are still deleted
+
+#### Scenario: One file cannot be deleted
+- **WHEN** one Tony-written file cannot be deleted
+- **THEN** `connection.json` and every other file are deleted and that file is reported as not deleted
 
 #### Scenario: Nothing to disconnect
 - **WHEN** none of the Tony-written files exist

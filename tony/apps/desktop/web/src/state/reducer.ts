@@ -36,6 +36,7 @@ const GOOGLE_SERVICES: Record<string, string> = { calendar: "Calendar", gmail: "
 const GOOGLE_FAILURES: Record<string, string> = {
   locked: "Desbloquea Edith con el PIN antes de conectar con Google.",
   browser_unavailable: "No se pudo abrir el navegador para conectar con Google.",
+  listener_unavailable: "No se pudo abrir el puerto local para recibir la autorización de Google.",
   denied: "Has cancelado el permiso en Google.",
   authorization_failed: "Google no completó la autorización.",
   timeout: "Se agotó el tiempo esperando la autorización de Google.",

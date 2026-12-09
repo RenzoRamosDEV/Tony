@@ -69,10 +69,20 @@ def connect(
     verifier = random(_VERIFIER_BYTES)
     listener = ports.listener()
     try:
-        redirect_uri = f"http://{LOOPBACK_HOST}:{listener.bind(LOOPBACK_HOST)}/"
-        if not ports.browser(authorization_url(client, redirect_uri, state, verifier)):
+        try:
+            redirect_uri = f"http://{LOOPBACK_HOST}:{listener.bind(LOOPBACK_HOST)}/"
+        except OSError:
+            return Failed("listener_unavailable")
+        try:
+            opened = ports.browser(authorization_url(client, redirect_uri, state, verifier))
+        except OSError:
+            opened = False
+        if not opened:
             return Failed("browser_unavailable")
-        callback = listener.wait(state, timeout)
+        try:
+            callback = listener.wait(state, timeout)
+        except OSError:
+            return Failed("listener_unavailable")
     finally:
         listener.close()
     if callback is None:

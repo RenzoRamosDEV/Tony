@@ -103,12 +103,17 @@ def add_google_app(
         result = disconnect(context.files, ports_factory().endpoint, revoke=revoke)
         if result.revoke_failed:
             context.say("tony: google: no se pudo revocar el acceso en Google", err=True)
-        if not result.removed:
+        if not result.removed and not result.failed:
             context.say("Tony no estaba conectado a Google")
             return
-        context.say("Conexión con Google eliminada")
+        if not result.failed:
+            context.say("Conexión con Google eliminada")
         for path in result.removed:
             context.say(f"borrado {path}")
+        for path in result.failed:
+            context.say(f"tony: google: no se pudo borrar {path}", err=True)
+        if result.failed:
+            raise typer.Exit(FAILED)
 
 
 def _status_lines(status: GoogleStatus) -> list[str]:

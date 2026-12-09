@@ -120,6 +120,23 @@ def test_browser_unavailable_closes_listener_and_sends_nothing():
 
 
 @pytest.mark.parametrize(
+    ("listener", "browser", "expected"),
+    [
+        (FakeListener(bind_error=OSError(10013, "denied")), None, Failed("listener_unavailable")),
+        (FakeListener(wait_error=OSError("select")), None, Failed("listener_unavailable")),
+        (None, FakeBrowser(error=OSError("no display")), Failed("browser_unavailable")),
+    ],
+    ids=["bind", "wait", "browser"],
+)
+def test_operational_errors_become_failures_and_close_listener(listener, browser, expected):
+    result, used, _, endpoint = run(listener=listener, browser=browser)
+
+    assert result == expected
+    assert used.closed
+    assert endpoint.forms == []
+
+
+@pytest.mark.parametrize(
     ("callback", "expected"),
     [
         (Callback(error="access_denied"), Failed("denied")),

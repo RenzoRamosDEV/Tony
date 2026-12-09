@@ -106,7 +106,7 @@ connection.json                        {connected_at, scopes, client_fingerprint
 - Not added to `EventReplay`: a reopened page does not need to re-show a past notice; a pending attempt finishes within 300 s anyway.
 - Page: a small icon button in `TitleBar` (generic account icon plus accessible name; no Google brand asset), and a `notice` message kind in the chat list. No new panel, consistent with the minimal chat layout.
 - A `failed`/`in_progress` event rejects a second command only; the page ignores it for the control state and adds no notice, so the first attempt keeps the control disabled until its own final event.
-- Failure reasons (closed set): `not_configured`, `locked`, `in_progress`, `browser_unavailable`, `denied`, `authorization_failed`, `timeout`, `exchange_failed`, `no_refresh_token`, `write_failed`. `detail` carries missing variable names (space-separated) or Google's `error` code only.
+- Failure reasons (closed set): `not_configured`, `locked`, `in_progress`, `browser_unavailable`, `listener_unavailable`, `denied`, `authorization_failed`, `timeout`, `exchange_failed`, `no_refresh_token`, `write_failed`. `detail` carries missing variable names (space-separated) or Google's `error` code only.
 
 ### D10. Status verifies with a discarded refresh
 - An HTTP success is insufficient: only an object containing a non-empty string `access_token` confirms a valid refresh. Missing, empty or wrongly typed tokens and non-object responses produce `unverified`; no response values are included in diagnostics and no files change.

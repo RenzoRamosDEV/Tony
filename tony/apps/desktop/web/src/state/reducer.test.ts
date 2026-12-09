@@ -339,6 +339,7 @@ describe("google sign-in", () => {
   const reasons: [string, RegExp][] = [
     ["locked", /PIN/],
     ["browser_unavailable", /navegador/],
+    ["listener_unavailable", /puerto local/],
     ["denied", /cancelado/],
     ["authorization_failed", /autorización/],
     ["timeout", /tiempo/],

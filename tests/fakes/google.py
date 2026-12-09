@@ -1,9 +1,14 @@
 import base64
+import contextlib
+import os
 import random
+import stat
 import threading
-from collections.abc import Callable, Mapping
+import time
+from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from typing import Any
 
 from tony.core.google.ports import Callback, GooglePorts
@@ -20,8 +25,12 @@ class FakeListener:
         *,
         port: int = 53682,
         gate: threading.Event | None = None,
+        bind_error: Exception | None = None,
+        wait_error: Exception | None = None,
     ) -> None:
         self.callback = callback
+        self.bind_error = bind_error
+        self.wait_error = wait_error
         self.port = port
         self.gate = gate
         self.bound_host: str | None = None
@@ -32,12 +41,16 @@ class FakeListener:
 
     def bind(self, host: str) -> int:
         self.bound_host = host
+        if self.bind_error is not None:
+            raise self.bind_error
         return self.port
 
     def wait(self, state: str, timeout: float) -> Callback | None:
         self.states.append(state)
         self.timeouts.append(timeout)
         self.waiting.set()
+        if self.wait_error is not None:
+            raise self.wait_error
         if self.gate is not None:
             self.gate.wait()
         return self.callback
@@ -47,12 +60,15 @@ class FakeListener:
 
 
 class FakeBrowser:
-    def __init__(self, *, opens: bool = True) -> None:
+    def __init__(self, *, opens: bool = True, error: Exception | None = None) -> None:
         self.opens = opens
+        self.error = error
         self.urls: list[str] = []
 
     def __call__(self, url: str) -> bool:
         self.urls.append(url)
+        if self.error is not None:
+            raise self.error
         return self.opens
 
 
@@ -110,10 +126,20 @@ def fake_ports(
     )
 
 
+class Misbehaving:
+    """A scripted answer that announces `declared` body bytes, optionally stalling first."""
+
+    def __init__(self, status: int, body: bytes, *, declared: int, stall: float = 0) -> None:
+        self.status = status
+        self.body = body
+        self.declared = declared
+        self.stall = stall
+
+
 class RecordingEndpoint:
     """Local stdlib HTTP server answering POSTs from a script of (status, body) pairs."""
 
-    def __init__(self, responses: list[tuple[int, bytes]]) -> None:
+    def __init__(self, responses: list[tuple[int, bytes] | Misbehaving]) -> None:
         self.responses = list(responses)
         self.requests: list[tuple[str, str, str]] = []
         recorder = self
@@ -123,11 +149,17 @@ class RecordingEndpoint:
                 length = int(self.headers.get("Content-Length", "0"))
                 body = self.rfile.read(length).decode()
                 recorder.requests.append((self.path, self.headers.get("Content-Type", ""), body))
-                status, payload = recorder.responses.pop(0)
-                self.send_response(status)
-                self.send_header("Content-Length", str(len(payload)))
+                answer = recorder.responses.pop(0)
+                if not isinstance(answer, Misbehaving):
+                    answer = Misbehaving(*answer, declared=len(answer[1]))
+                self.send_response(answer.status)
+                self.send_header("Content-Length", str(answer.declared))
                 self.end_headers()
-                self.wfile.write(payload)
+                self.wfile.flush()
+                time.sleep(answer.stall)
+                with contextlib.suppress(OSError):
+                    self.wfile.write(answer.body)
+                self.close_connection = True
 
             def log_message(self, format: str, *args: Any) -> None:
                 pass
@@ -144,3 +176,16 @@ class RecordingEndpoint:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
+
+
+@contextlib.contextmanager
+def undeletable(path: Path) -> Iterator[None]:
+    """Make `path` fail to delete: read-only on Windows, locked parent directory on POSIX."""
+    target = path if os.name == "nt" else path.parent
+    mode = stat.S_IREAD if os.name == "nt" else stat.S_IRUSR | stat.S_IXUSR
+    original = target.stat().st_mode
+    os.chmod(target, mode)
+    try:
+        yield
+    finally:
+        os.chmod(target, original)

@@ -49,7 +49,7 @@ Gives the user terminal commands to sign Tony in to Google once, check that conn
 - **THEN** stdout shows `drive` missing `https://www.googleapis.com/auth/spreadsheets` and the exit code is 1
 
 ### Requirement: Google disconnect command
-`tony google disconnect [--revoke]` SHALL remove the Tony-written Google files, revoking the grant first with `--revoke`, print what was removed (and a revocation failure, if any, to stderr) and exit 0; it SHALL exit 0 and say Tony was not connected when there was nothing to remove.
+`tony google disconnect [--revoke]` SHALL remove the Tony-written Google files, revoking the grant first with `--revoke`, print what was removed (and a revocation failure, if any, to stderr) and exit 0; it SHALL exit 0 and say Tony was not connected when there was nothing to remove. Each file it cannot delete SHALL be named on stderr as `tony: google: no se pudo borrar <path>` and the exit code SHALL be 1.
 
 #### Scenario: Disconnect
 - **WHEN** Tony is connected and the user runs `tony google disconnect`
@@ -58,6 +58,14 @@ Gives the user terminal commands to sign Tony in to Google once, check that conn
 #### Scenario: Revoke failure still disconnects
 - **WHEN** the user runs `tony google disconnect --revoke` and the revoke endpoint cannot be reached
 - **THEN** stderr reports the revocation failure, the files are gone and the exit code is 0
+
+#### Scenario: Undeletable file
+- **WHEN** the user runs `tony google disconnect` and one Tony-written file cannot be deleted
+- **THEN** the other files are gone, stderr names the remaining file and the exit code is 1
+
+#### Scenario: Listener failure
+- **WHEN** the user runs `tony google connect` and the loopback listener cannot bind
+- **THEN** stderr is `tony: google: listener_unavailable`, no traceback is printed and the exit code is 1
 
 #### Scenario: Nothing to remove
 - **WHEN** the user runs `tony google disconnect` while not connected
