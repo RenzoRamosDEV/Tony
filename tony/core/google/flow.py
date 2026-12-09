@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 from tony.core.google.client import GoogleClient
 from tony.core.google.ports import EndpointUnreachable, GooglePorts, TokenEndpointError
+from tony.core.google.profile import Profile, read_profile
 from tony.core.google.scopes import REQUESTED_SCOPES, missing_by_service
 
 AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -24,6 +25,7 @@ _VERIFIER_BYTES = 64
 class Connected:
     token: dict[str, Any] = field(repr=False)
     missing: dict[str, list[str]]
+    profile: Profile | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +66,7 @@ def connect(
     timeout: float = DEFAULT_TIMEOUT,
     random: Callable[[int], str] = secrets.token_urlsafe,
 ) -> Connected | Failed:
-    """One blocking sign-in attempt; writes nothing, the caller persists the token."""
+    """One blocking sign-in attempt; writes nothing, the caller persists the token and profile."""
     state = random(_STATE_BYTES)
     verifier = random(_VERIFIER_BYTES)
     listener = ports.listener()
@@ -127,4 +129,8 @@ def connect(
         "scope": response.get("scope", ""),
         "token_type": "Bearer",
     }
-    return Connected(token=token, missing=missing_by_service(token["scope"]))
+    return Connected(
+        token=token,
+        missing=missing_by_service(token["scope"]),
+        profile=read_profile(response.get("id_token"), ports.pictures),
+    )

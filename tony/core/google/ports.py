@@ -36,6 +36,8 @@ class TokenEndpoint(Protocol):
 
 
 BrowserOpener = Callable[[str], bool]
+# (url, limit) -> (content type, body of at most limit + 1 bytes), or None when unavailable.
+PictureDownloader = Callable[[str, int], tuple[str, bytes] | None]
 
 
 @dataclass(frozen=True)
@@ -43,3 +45,4 @@ class GooglePorts:
     listener: Callable[[], CallbackListener]
     browser: BrowserOpener
     endpoint: TokenEndpoint
+    pictures: PictureDownloader

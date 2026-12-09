@@ -96,3 +96,34 @@ async def test_delete_unknown_id_publishes_an_error_and_no_list(tmp_path):
         assert error["source"] == "delete_conversation"
         assert harness.of("conversations") == []
         assert harness.runtime.history.has_conversation("a")
+
+
+async def test_new_conversation_starts_a_fresh_id_and_republishes_the_list(tmp_path):
+    home, _ = home_for(tmp_path)
+
+    async with Harness(home) as harness:
+        before = harness.runtime.conversation.conversation_id
+        seed(harness, before, "uno")
+        harness.send(type="new_conversation")
+        [event] = await harness.wait_for("conversations")
+        after = harness.runtime.conversation.conversation_id
+        harness.send(type="send_message", text="otra")
+        await harness.wait_for("result")
+        stored = [m.content for m in harness.runtime.history.recent(after)]
+
+    assert items(event) == [(before, 1)]
+    assert after != before and len(after) == 32 and int(after, 16) >= 0
+    assert stored == ["otra", "ok"]
+
+
+async def test_each_new_conversation_gets_its_own_id(tmp_path):
+    home, _ = home_for(tmp_path)
+
+    async with Harness(home) as harness:
+        harness.send(type="new_conversation")
+        await harness.wait_for("conversations")
+        first = harness.runtime.conversation.conversation_id
+        harness.send(type="new_conversation")
+        await harness.until(lambda: len(harness.of("conversations")) == 2)
+
+        assert harness.runtime.conversation.conversation_id != first

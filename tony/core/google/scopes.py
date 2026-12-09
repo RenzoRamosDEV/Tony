@@ -6,8 +6,12 @@ SERVICE_SCOPES: dict[str, tuple[str, ...]] = {
     "drive": (_PREFIX + "drive.readonly", _PREFIX + "spreadsheets"),
 }
 
-REQUESTED_SCOPES: tuple[str, ...] = tuple(
-    scope for scopes in SERVICE_SCOPES.values() for scope in scopes
+# Only for the ID token's name and picture claims; no service needs them.
+IDENTITY_SCOPES: tuple[str, ...] = ("openid", "profile")
+
+REQUESTED_SCOPES: tuple[str, ...] = (
+    *(scope for scopes in SERVICE_SCOPES.values() for scope in scopes),
+    *IDENTITY_SCOPES,
 )
 
 

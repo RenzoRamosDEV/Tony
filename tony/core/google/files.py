@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Any
 
 from tony.core.google.client import GoogleClient
+from tony.core.google.profile import Profile
 
 _DIRECTORY_MODE = 0o700
 _FILE_MODE = 0o600
+_PICTURE_PREFIX = "data:image/"
 
 
 class WriteFailed(Exception):
@@ -37,6 +39,7 @@ class GoogleFiles:
         self.base = base
         self.client_file = base / "oauth-client.json"
         self.connection_file = base / "connection.json"
+        self.profile_file = base / "profile.json"
         self.token_files = {
             "calendar": base / "calendar" / "tokens.json",
             "gmail": base / "gmail" / "credentials.json",
@@ -54,9 +57,20 @@ class GoogleFiles:
 
     @property
     def owned_files(self) -> list[Path]:
-        return [self.connection_file, self.client_file, *self.token_files.values()]
+        return [
+            self.connection_file,
+            self.client_file,
+            *self.token_files.values(),
+            self.profile_file,
+        ]
 
-    def write(self, client: GoogleClient, token: dict[str, Any], connected_at: datetime) -> None:
+    def write(
+        self,
+        client: GoogleClient,
+        token: dict[str, Any],
+        connected_at: datetime,
+        profile: Profile | None = None,
+    ) -> None:
         connection = {
             "connected_at": connected_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "scopes": str(token["scope"]).split(),
@@ -78,6 +92,10 @@ class GoogleFiles:
             _write_json(self.client_file, {"installed": installed})
             for stray in self.stray_files:
                 stray.unlink(missing_ok=True)
+            if profile is None:
+                self.profile_file.unlink(missing_ok=True)
+            else:
+                _write_json(self.profile_file, {"name": profile.name, "picture": profile.picture})
             _write_json(self.connection_file, connection)
         except OSError as error:
             raise WriteFailed(type(error).__name__) from None
@@ -101,6 +119,16 @@ class GoogleFiles:
             )
         except (KeyError, TypeError):
             return None
+
+    def read_profile(self) -> Profile | None:
+        data = _read_json(self.profile_file) or {}
+        name, picture = data.get("name"), data.get("picture")
+        name = name if isinstance(name, str) and name else None
+        if not (isinstance(picture, str) and picture.startswith(_PICTURE_PREFIX)):
+            picture = None
+        if name is None and picture is None:
+            return None
+        return Profile(name=name, picture=picture)
 
     def read_token(self, service: str) -> dict[str, Any] | None:
         data = _read_json(self.token_files[service])

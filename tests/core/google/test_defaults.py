@@ -3,6 +3,7 @@ import webbrowser
 from tony.core.google.defaults import default_ports, open_browser
 from tony.core.google.endpoint import GoogleTokenEndpoint
 from tony.core.google.loopback import LoopbackListener
+from tony.core.google.picture import download_picture
 
 
 def test_open_browser_reports_the_browser_answer(monkeypatch):
@@ -28,3 +29,4 @@ def test_default_ports_use_the_real_adapters():
     assert isinstance(ports.listener(), LoopbackListener)
     assert ports.browser is open_browser
     assert isinstance(ports.endpoint, GoogleTokenEndpoint)
+    assert ports.pictures is download_picture

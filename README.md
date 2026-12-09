@@ -1295,7 +1295,12 @@ Configuración (una sola vez):
 
 Tony escribe en `~/.config/tony/google/` el cliente compartido (`oauth-client.json`), un token por
 servidor (`calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json`)
-y `connection.json` (fecha, permisos y huella del cliente, sin secretos). Los tres servidores
+y `connection.json` (fecha, permisos y huella del cliente, sin secretos). Pide los permisos
+`calendar`, `gmail.modify`, `gmail.settings.basic`, `drive.readonly` y `spreadsheets`, más `openid`
+y `profile` solo para leer tu nombre y tu foto de Google, que guarda en `profile.json` (la foto
+como `data:` URL, descargada una vez) para mostrarlos en la app de escritorio. Si conectaste antes
+de este cambio, vuelve a ejecutar `tony google connect` para conceder `openid` y `profile`.
+`tony google disconnect` borra también `profile.json`. Los tres servidores
 siguen haciendo el trabajo; solo cambia quién autoriza. La herramienta `manage-accounts` de
 Calendar está denegada en la política de Edith porque abriría su propio inicio de sesión.
 

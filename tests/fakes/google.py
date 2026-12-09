@@ -1,5 +1,6 @@
 import base64
 import contextlib
+import json
 import os
 import random
 import stat
@@ -14,6 +15,31 @@ from typing import Any
 from tony.core.google.ports import Callback, GooglePorts
 
 DEFAULT_CALLBACK = Callback(code="fake-code")
+PICTURE = "https://lh3.googleusercontent.com/a/photo=s96-c"
+JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
+
+
+def id_token(claims: Mapping[str, Any]) -> str:
+    """An unsigned-looking JWT whose payload carries `claims`, as Google's token endpoint sends."""
+
+    def segment(data: bytes) -> str:
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+    header = segment(b'{"alg":"RS256"}')
+    payload = segment(json.dumps(claims).encode())
+    return f"{header}.{payload}.{segment(b'signature')}"
+
+
+class FakePictures:
+    """Picture downloader answering every URL with one scripted (content type, body) or None."""
+
+    def __init__(self, answer: tuple[str, bytes] | None = ("image/jpeg", JPEG)) -> None:
+        self.answer = answer
+        self.calls: list[tuple[str, int]] = []
+
+    def __call__(self, url: str, limit: int) -> tuple[str, bytes] | None:
+        self.calls.append((url, limit))
+        return self.answer
 
 
 class FakeListener:
@@ -117,12 +143,14 @@ def fake_ports(
     listener: FakeListener | None = None,
     browser: FakeBrowser | None = None,
     endpoint: FakeTokenEndpoint | None = None,
+    pictures: FakePictures | None = None,
 ) -> GooglePorts:
     chosen = listener or FakeListener()
     return GooglePorts(
         listener=lambda: chosen,
         browser=browser or FakeBrowser(),
         endpoint=endpoint or FakeTokenEndpoint(),
+        pictures=pictures or FakePictures(),
     )
 
 

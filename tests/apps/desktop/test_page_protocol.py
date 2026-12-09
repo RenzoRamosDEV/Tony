@@ -131,6 +131,14 @@ def test_latest_event_of_each_kind_wins():
     assert replay(*old, *latest) == latest
 
 
+def test_latest_google_account_is_replayed_after_auth():
+    auth = ev.auth("unlocked", "unlocked", 0)
+    old = ev.google_account(False, None, None)
+    new = ev.google_account(True, "Ana", None)
+
+    assert replay(new, old, auth, new) == [auth, new]
+
+
 def test_mcp_status_is_not_replayed():
     voice = ev.voice_state("ready")
     server = ev.mcp_status("viernes", "filesystem", up=True, reason=None)

@@ -4,12 +4,14 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.fakes.google import (
+    PICTURE,
     FakeBrowser,
     FakeListener,
     FakeTokenEndpoint,
     Misbehaving,
     RecordingEndpoint,
     fake_ports,
+    id_token,
     undeletable,
 )
 from tony.apps.cli.main import create_app
@@ -116,6 +118,31 @@ def test_connect_success_writes_files(user_home, tony_home):
     assert files_of(user_home).read_connection() is not None
     assert len(harness.browser.urls) == 1
     assert "ya no se usan" not in result.stdout
+
+
+def test_connect_saves_the_google_profile_without_printing_it(user_home, tony_home):
+    configure(tony_home)
+    token = id_token({"name": "Ana Secreta", "picture": PICTURE})
+    endpoint = FakeTokenEndpoint([{**response(), "id_token": token}])
+
+    result = Harness(tony_home, endpoint=endpoint).run("connect")
+
+    assert result.exit_code == 0
+    profile = files_of(user_home).read_profile()
+    assert profile is not None and profile.name == "Ana Secreta"
+    assert profile.picture.startswith("data:image/jpeg;base64,")
+    assert "Ana Secreta" not in result.stdout + result.stderr
+
+
+def test_disconnect_removes_the_profile(user_home, tony_home):
+    configure(tony_home)
+    endpoint = FakeTokenEndpoint([{**response(), "id_token": id_token({"name": "Ana"})}])
+    Harness(tony_home, endpoint=endpoint).run("connect")
+
+    result = Harness(tony_home).run("disconnect")
+
+    assert result.exit_code == 0
+    assert not files_of(user_home).profile_file.exists()
 
 
 def test_connect_partial_grant_lists_missing_scopes_per_service(user_home, tony_home):

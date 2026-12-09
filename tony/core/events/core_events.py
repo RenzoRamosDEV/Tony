@@ -237,3 +237,9 @@ def google_auth(
         detail=detail,
         missing_scopes=missing_scopes or {},
     )
+
+
+def google_account(
+    connected: bool, name: str | None, picture: str | None, *, clock: Clock = utc_now
+) -> Event:
+    return _event("google_account", clock, connected=connected, name=name, picture=picture)

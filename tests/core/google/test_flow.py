@@ -6,16 +6,21 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from tests.fakes.google import (
+    JPEG,
+    PICTURE,
     FakeBrowser,
     FakeListener,
+    FakePictures,
     FakeTokenEndpoint,
     fake_ports,
     fixed_clock,
+    id_token,
     seeded_tokens,
 )
 from tony.core.google.client import GoogleClient
 from tony.core.google.flow import Connected, Failed, connect
 from tony.core.google.ports import Callback, EndpointUnreachable, TokenEndpointError
+from tony.core.google.profile import Profile
 from tony.core.google.scopes import REQUESTED_SCOPES
 
 CLIENT = GoogleClient(id="fake-client-id", secret="fake-client-secret")
@@ -36,13 +41,13 @@ def token_response(**overrides):
     return {key: value for key, value in response.items() if value is not None}
 
 
-def run(listener=None, browser=None, endpoint=None, *, random=None, timeout=300.0):
+def run(listener=None, browser=None, endpoint=None, *, random=None, timeout=300.0, pictures=None):
     listener = listener or FakeListener(Callback(code="fake-code"))
     browser = browser or FakeBrowser()
     endpoint = endpoint or FakeTokenEndpoint([token_response()])
     result = connect(
         CLIENT,
-        fake_ports(listener, browser, endpoint),
+        fake_ports(listener, browser, endpoint, pictures),
         clock=fixed_clock(NOW),
         timeout=timeout,
         random=random or seeded_tokens(1),
@@ -350,3 +355,46 @@ def test_non_object_token_response_is_exchange_failed(response):
 def test_results_are_immutable(value):
     with pytest.raises(AttributeError):
         value.reason = "x"
+
+
+def test_id_token_claims_become_the_profile_with_the_picture_downloaded_once():
+    pictures = FakePictures()
+    token = id_token({"name": "Ana", "picture": PICTURE})
+    endpoint = FakeTokenEndpoint([token_response(id_token=token)])
+
+    result, *_ = run(endpoint=endpoint, pictures=pictures)
+
+    assert result.profile == Profile(
+        name="Ana", picture="data:image/jpeg;base64," + base64.b64encode(JPEG).decode()
+    )
+    assert [url for url, _ in pictures.calls] == [PICTURE]
+    assert "id_token" not in result.token
+
+
+@pytest.mark.parametrize("value", [None, "not.a-jwt", 12])
+def test_missing_or_malformed_id_token_still_connects_without_profile(value):
+    pictures = FakePictures()
+    result, *_ = run(
+        endpoint=FakeTokenEndpoint([token_response(id_token=value)]), pictures=pictures
+    )
+
+    assert isinstance(result, Connected)
+    assert result.profile is None
+    assert pictures.calls == []
+
+
+def test_failed_picture_download_still_connects_with_the_name():
+    token = id_token({"name": "Ana", "picture": PICTURE})
+    endpoint = FakeTokenEndpoint([token_response(id_token=token)])
+
+    result, *_ = run(endpoint=endpoint, pictures=FakePictures(None))
+
+    assert result.profile == Profile(name="Ana", picture=None)
+
+
+def test_failed_exchange_downloads_nothing():
+    pictures = FakePictures()
+
+    run(endpoint=FakeTokenEndpoint([token_response(refresh_token="")]), pictures=pictures)
+
+    assert pictures.calls == []

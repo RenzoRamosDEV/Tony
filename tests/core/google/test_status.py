@@ -295,10 +295,11 @@ def test_local_disconnect_sends_nothing_and_keeps_old_files(connected, tmp_path)
     old.parent.mkdir()
     old.write_text("old", encoding="utf-8")
     endpoint = FakeTokenEndpoint()
+    written = [path for path in connected.owned_files if path.exists()]
 
     result = disconnect(connected, endpoint, revoke=False)
 
-    assert sorted(result.removed) == sorted(connected.owned_files)
+    assert sorted(result.removed) == sorted(written)
     assert not result.revoke_failed
     assert endpoint.revoked == []
     assert not any(path.exists() for path in connected.owned_files)
