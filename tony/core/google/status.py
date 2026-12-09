@@ -26,6 +26,7 @@ class GoogleStatus:
 class Disconnected:
     removed: tuple[Path, ...]
     revoke_failed: bool
+    failed: tuple[Path, ...] = ()
 
 
 def inspect(
@@ -88,14 +89,21 @@ def _problem(
     ):
         return "client_file"
     calendar, gmail, drive = (tokens[s] or {} for s in ("calendar", "gmail", "drive"))
-    if not calendar.get("access_token"):
+    if not _text(calendar.get("access_token")):
         return "calendar_access_token"
     expiry = drive.get("expiry_date")
     if not isinstance(expiry, int) or isinstance(expiry, bool):
         return "drive_expiry_date"
-    if len({calendar["refresh_token"], gmail["refresh_token"], drive["refresh_token"]}) > 1:
+    refresh = [token["refresh_token"] for token in (calendar, gmail, drive)]
+    if not all(_text(value) for value in refresh):
+        return "refresh_token"
+    if len(set(refresh)) > 1:
         return "refresh_token_mismatch"
     return None
+
+
+def _text(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
 
 
 def disconnect(files: GoogleFiles, endpoint: TokenEndpoint, *, revoke: bool) -> Disconnected:
@@ -104,7 +112,7 @@ def disconnect(files: GoogleFiles, endpoint: TokenEndpoint, *, revoke: bool) -> 
         (
             t["refresh_token"]
             for s in files.token_files
-            if (t := files.read_token(s)) and t.get("refresh_token")
+            if (t := files.read_token(s)) and _text(t.get("refresh_token"))
         ),
         None,
     )
@@ -113,4 +121,5 @@ def disconnect(files: GoogleFiles, endpoint: TokenEndpoint, *, revoke: bool) -> 
             endpoint.revoke(refresh)
         except (TokenEndpointError, EndpointUnreachable):
             revoke_failed = True
-    return Disconnected(removed=tuple(files.remove()), revoke_failed=revoke_failed)
+    removal = files.remove()
+    return Disconnected(removed=removal.removed, revoke_failed=revoke_failed, failed=removal.failed)

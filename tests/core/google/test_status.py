@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tests.fakes.google import FakeTokenEndpoint
+from tests.fakes.google import FakeTokenEndpoint, undeletable
 from tony.core.google.client import GoogleClient, MissingClient
 from tony.core.google.files import GoogleFiles
 from tony.core.google.ports import EndpointUnreachable, TokenEndpointError
@@ -259,6 +259,32 @@ def test_invalid_files_reported_without_request(connected, damage, problem):
     assert endpoint.forms == []
 
 
+def calendar_token(**overrides):
+    return {"normal": token(**overrides)}
+
+
+@pytest.mark.parametrize(
+    ("service", "value", "problem"),
+    [
+        ("calendar", calendar_token(access_token=42), "calendar_access_token"),
+        ("calendar", calendar_token(access_token=["fake-access"]), "calendar_access_token"),
+        ("calendar", calendar_token(refresh_token=["fake-refresh"]), "refresh_token"),
+        ("gmail", token(refresh_token=["fake-refresh"]), "refresh_token"),
+        ("drive", token(refresh_token=42), "refresh_token"),
+        ("drive", token(refresh_token={"v": 1}), "refresh_token"),
+        ("gmail", token(refresh_token=True), "refresh_token"),
+    ],
+)
+def test_non_string_token_fields_are_invalid_without_request(connected, service, value, problem):
+    rewrite(connected.token_files[service], value)
+    endpoint = FakeTokenEndpoint()
+
+    status = inspect(connected, CLIENT, endpoint)
+
+    assert (status.state, status.problem) == ("invalid", problem)
+    assert endpoint.forms == []
+
+
 def test_status_is_immutable():
     with pytest.raises(AttributeError):
         GoogleStatus(state="valid").state = "x"
@@ -306,12 +332,33 @@ def test_revoke_uses_any_remaining_refresh_token(connected):
     assert endpoint.revoked == ["fake-refresh"]
 
 
+def test_revoke_skips_a_non_string_refresh_token(connected):
+    rewrite(connected.token_files["calendar"], calendar_token(refresh_token=["fake-list"]))
+    endpoint = FakeTokenEndpoint()
+
+    disconnect(connected, endpoint, revoke=True)
+
+    assert endpoint.revoked == ["fake-refresh"]
+
+
+def test_undeletable_file_is_reported_and_the_rest_removed(connected):
+    stuck = connected.client_file
+    endpoint = FakeTokenEndpoint()
+
+    with undeletable(stuck):
+        result = disconnect(connected, endpoint, revoke=True)
+
+    assert result.failed == (stuck,)
+    assert len(result.removed) == 4
+    assert endpoint.revoked == ["fake-refresh"]
+
+
 def test_nothing_to_remove(files):
     endpoint = FakeTokenEndpoint()
 
     result = disconnect(files, endpoint, revoke=True)
 
-    assert result == Disconnected(removed=(), revoke_failed=False)
+    assert result == Disconnected(removed=(), revoke_failed=False, failed=())
     assert endpoint.revoked == []
 
 
