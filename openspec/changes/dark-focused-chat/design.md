@@ -35,12 +35,14 @@
    - Only `name` and `picture` are read; nothing from the token is trusted for authorization.
    - Alternative: verify with Google JWKS (network fetch, key caching, dependency) — no benefit for display-only data.
 
-3. **Profile steps are best-effort and run after the credential files are written.**
+3. **Profile steps are best-effort and run after the credential files and `connection.json` are written.**
    - Missing/malformed `id_token`, rejected or failed download, or a `profile.json` write failure never change the attempt's outcome; they only lead to `name`/`picture` `null`.
-   - Picture download reuses the existing HTTPS endpoint helper with: host allow-list (`*.googleusercontent.com`, exact suffix match on the parsed host), no redirects, timeout ≤5 s, size cap 1 MiB enforced while reading, content type allow-list. Injectable port so tests use a fake.
+   - With neither `name` nor `picture`, the stale `profile.json` is removed instead of writing a null-field file.
+   - Picture download reuses the existing HTTPS endpoint helper with: host must be a subdomain of `googleusercontent.com` (suffix `.googleusercontent.com` on the parsed host; bare domain rejected), no redirects, only HTTP 200, timeout 10 s, size cap 1 MiB enforced while reading, content types png/jpeg/gif/webp (SVG rejected: scriptable). Injectable port so tests use a fake.
+   - Tradeoff: 10 s instead of a tighter bound tolerates slow links; it only delays the end of a connect that already succeeded locally.
    - `profile.json` is added to the files `remove()` deletes, but not to the files status/server checks validate.
 
-4. **`google_account.connected` computed from the same local, network-free usability check the Google servers use before start.**
+4. **`google_account.connected` computed from the same local, network-free usability check the Google MCP servers run as start preconditions.**
    - Why: one definition of "usable"; no refresh request at app start.
    - Published by the runtime at start (after the history is ready) and after a `connected` `google_auth`; added to `_LATEST_ONLY` for replay.
 
@@ -54,9 +56,17 @@
    - Resume click marks the item; «Nueva conversación» clears it; after a message in a fresh conversation, the first item of the next list is the current one because it has the newest `last_ts`.
    - Alternative: `current_id` in `conversations` — more robust but changes a core event; deferred.
 
-8. **Page state in the existing reducer**: new slices `account` (from `google_account`), `conversations`, `activeConversationId`, `search`. Date grouping and accent-insensitive filtering as pure functions with injected "today" for deterministic tests.
+8. **Page state in the existing reducer**: new slices `account` (from `google_account`), `conversations`, `activeConversationId`. The search text is UI-local state of the sidebar component (no other consumer). Date grouping (`Últimos 7 días` = 2..7 calendar days, 7 included) and accent-insensitive filtering as pure functions with injected "today" for deterministic tests.
 
 9. **Palette contrast.** Measured: `#E5E7EB` ≥ 9.8:1 on every surface; `#8B8B93` 5.2–5.8:1 on `#0B0B0D`/`#141416`/`#19191C` but 3.6:1 on `#1C3B37`; `#6B6B72` 2.3–3.7:1 everywhere. So `#6B6B72` is limited to decorative/disabled elements, and user-bubble text uses `#E5E7EB`. Send icon on accent uses `#0B0B0D` (10.6:1).
+
+10. **Visual details follow the reference mockup.** Bubbles: one 3px corner (bottom-right user, bottom-left agent), others 10–16px. Agent avatar: accent rounded square (8px radius); agent name visually hidden, kept for assistive tech. Attach button accessible name «Adjuntar archivo».
+
+11. **Account footer button.** Not connected → «Sin conectar» + «Conectar con Google»; connected without name → «Reconectar» (grants `openid`/`profile` to pre-existing connections); connected with name → no button. All send `connect_google`.
+
+12. **Verification limits.**
+   - Layout: jsdom has no layout engine, so stacking is verified by CSS media-query tests on the stylesheet plus a manual check in the running app; no rendered-width tests.
+   - Mutation testing (> 95%) runs on the changed Python modules; the TS changes have no mutation tool configured, so their surviving-mutant reasoning is done in review.
 
 ## Risks / Trade-offs
 

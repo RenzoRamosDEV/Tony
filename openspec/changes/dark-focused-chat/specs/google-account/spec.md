@@ -66,22 +66,26 @@ After a successful exchange Tony SHALL read `name` and `picture` from the payloa
 - **THEN** the attempt still ends connected and each unusable claim is treated as absent
 
 ### Requirement: Google profile picture download
-The picture SHALL be downloaded once per connect with a single HTTPS GET to a host equal to or ending in `.googleusercontent.com`, without following redirects, with a timeout of at most 5 seconds, accepting only a 200 response of type `image/png`, `image/jpeg` or `image/webp` of at most 1 MiB. Any other case SHALL store no picture and SHALL NOT fail the connection.
+The picture SHALL be downloaded once per connect with a single HTTPS GET to a host that is a subdomain of `googleusercontent.com` (the bare domain is rejected), without following redirects, with a 10 second timeout, accepting only an HTTP 200 response of type `image/png`, `image/jpeg`, `image/gif` or `image/webp` of at most 1 MiB. Any other case, including SVG, SHALL store no picture and SHALL NOT fail the connection.
 
 #### Scenario: Picture stored
 - **WHEN** the picture URL is `https://lh3.googleusercontent.com/a/x` and it answers 200 `image/png` with 20 KiB
 - **THEN** the stored profile holds that image
 
 #### Scenario: Disallowed URL
-- **WHEN** the picture URL uses `http`, or its host is `example.com` or `googleusercontent.com.evil.test`
+- **WHEN** the picture URL uses `http`, or its host is `example.com`, `googleusercontent.com` or `googleusercontent.com.evil.test`
 - **THEN** no request is sent and no picture is stored
 
-#### Scenario: Too large, wrong type, redirect or timeout
-- **WHEN** the download returns more than 1 MiB, type `text/html`, a 302 redirect, or does not finish within the timeout
+#### Scenario: Size boundary
+- **WHEN** the download answers 200 `image/jpeg` with exactly 1 MiB, and in another attempt with 1 MiB + 1 byte
+- **THEN** the first picture is stored and the second is not
+
+#### Scenario: Too large, wrong type, non-200, redirect or timeout
+- **WHEN** the download returns more than 1 MiB, type `text/html` or `image/svg+xml`, status 204 or a 302 redirect, or does not finish within 10 seconds
 - **THEN** no picture is stored and the attempt still ends connected
 
 ### Requirement: Google profile file
-A successful connect SHALL replace `<HOME>/.config/tony/google/profile.json` with `{name, picture}`, where `name` is the claim or `null` and `picture` is a `data:<type>;base64,` URL or `null`, written atomically and owner-only like the credential files. It SHALL hold no token, email, subject id or remote URL. Status and server start checks SHALL NOT depend on it.
+After writing the credential files and `connection.json`, a successful connect SHALL replace `<HOME>/.config/tony/google/profile.json` with `{name, picture}` (`name` or `null`, `picture` a `data:<type>;base64,` URL or `null`), atomically and owner-only; with neither it SHALL remove the stale file instead. It SHALL hold no token, email, subject id or remote URL. A write failure SHALL NOT fail the connection. Status and server start checks SHALL NOT depend on it.
 
 #### Scenario: Profile written
 - **WHEN** a connect succeeds with name `Ada Prueba` and a stored PNG
@@ -90,6 +94,14 @@ A successful connect SHALL replace `<HOME>/.config/tony/google/profile.json` wit
 #### Scenario: Reconnect without picture replaces the old one
 - **WHEN** `profile.json` holds a picture and a new connect succeeds whose download fails
 - **THEN** `profile.json` holds the new name and `"picture": null`
+
+#### Scenario: No profile removes the stale file
+- **WHEN** `profile.json` exists and a new connect succeeds without `id_token` and without picture
+- **THEN** `profile.json` no longer exists and the attempt ends connected
+
+#### Scenario: Write failure keeps the connection
+- **WHEN** writing `profile.json` fails
+- **THEN** the credential files and `connection.json` are kept and the attempt ends connected
 
 #### Scenario: Status ignores the profile
 - **WHEN** Tony is connected and `profile.json` is missing or malformed

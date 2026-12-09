@@ -3,11 +3,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Chat bubbles per agent
-Each agent message SHALL be a left-aligned bubble labelled with the agent name, preceded by a round avatar in the accent colour `#2DD4BF`; user messages SHALL be right-aligned bubbles without avatar. Agent replies SHALL grow token by token as `token` events arrive and be rendered from Markdown to HTML (CommonMark plus tables, raw HTML escaped), with paragraphs and lists keeping their spacing.
+Each agent message SHALL be a left-aligned bubble preceded by a rounded-square avatar (8px radius) in the accent colour `#2DD4BF`, with the agent name visually hidden but exposed to assistive technology; user messages SHALL be right-aligned bubbles without avatar. Agent replies SHALL grow token by token as `token` events arrive and be rendered from Markdown to HTML (CommonMark plus tables, raw HTML escaped), with paragraphs and lists keeping their spacing.
 
 #### Scenario: Streaming bubble
 - **WHEN** `token` events `Buenas` and ` **tardes**` arrive for `jarvis`
-- **THEN** one left-aligned bubble labelled `Jarvis` with the accent avatar shows `Buenas <strong>tardes</strong>`
+- **THEN** one left-aligned bubble with the accent avatar shows `Buenas <strong>tardes</strong>` and has the accessible name `Jarvis`, with no visible name label
 
 #### Scenario: User bubble
 - **WHEN** the user sends `Hola`
@@ -39,6 +39,10 @@ Every core event SHALL be delivered to the page as its JSON text, in publication
 #### Scenario: Late page receives the account
 - **WHEN** two `google_account` events were published before the page announces it is ready
 - **THEN** on the announcement the page receives only the latest `google_account` event
+
+#### Scenario: Late page receives the conversations
+- **WHEN** two `conversations` events were published before the page announces it is ready
+- **THEN** on the announcement the page receives only the latest `conversations` event
 
 #### Scenario: Answered confirmation not replayed
 - **WHEN** a `needs_confirmation` for task `t1` was followed by a `tool_call` for `t1` and then the page announces it is ready
@@ -99,15 +103,19 @@ The composer SHALL have a multi-line text input that grows with its content up t
 - **THEN** the commands `{"type": "listen"}` and `{"type": "stop_listening"}` are sent in that order
 
 ### Requirement: Connect Google control
-The sidebar account footer SHALL show a «Conectar con Google» button while the latest `google_account` has `connected: false`. Activating it SHALL send exactly `{"type": "connect_google"}`; while the latest `google_auth` state is `pending` the control SHALL be disabled and read «Conectando con Google…». The title bar SHALL NOT show this control.
+The account footer SHALL show «Conectar con Google» while the latest `google_account` is not connected (or none arrived), «Reconectar» while connected without `name`, and no connect button while connected with `name`. Activating either SHALL send exactly `{"type": "connect_google"}`; while the latest `google_auth` state is `pending` it SHALL be disabled and read «Conectando con Google…». The title bar SHALL NOT show this control.
 
 #### Scenario: Control sends the command
 - **WHEN** the account is not connected and the user activates «Conectar con Google»
 - **THEN** exactly one `{"type": "connect_google"}` command is sent
 
-#### Scenario: Hidden when connected
-- **WHEN** a `google_account` event with `connected: true` arrives
-- **THEN** the footer shows «Conectado con Google» and no «Conectar con Google» button
+#### Scenario: Hidden when connected with a name
+- **WHEN** a `google_account` event with `connected: true` and `name: "Ada Prueba"` arrives
+- **THEN** the footer shows «Conectado con Google» and no connect or reconnect button
+
+#### Scenario: Reconnect when connected without a name
+- **WHEN** a `google_account` event with `connected: true` and `name: null` arrives and the user activates «Reconectar»
+- **THEN** no «Conectar con Google» button is shown and exactly one `{"type": "connect_google"}` command is sent
 
 #### Scenario: Disabled while pending
 - **WHEN** a `google_auth` event with `state: "pending"` arrives
@@ -123,8 +131,8 @@ The sidebar account footer SHALL show a «Conectar con Google» button while the
 The page SHALL show, with one dark theme, the window title bar with its controls and resize edges, a fixed-width sidebar of about 280px and a chat area holding the chat header, the message column and the composer. The confirmation card and the PIN overlay SHALL appear over the chat when their events require them. The page SHALL load no remote fonts or scripts.
 
 #### Scenario: Layout present
-- **WHEN** the page is rendered 1200px wide
-- **THEN** the sidebar and the chat area are side by side, the sidebar about 280px wide, and the composer is at the bottom of the chat area
+- **WHEN** the page is rendered and its stylesheet is read
+- **THEN** the sidebar precedes the chat area, the stylesheet sets the sidebar width to about 280px, and the composer is the last element of the chat area
 
 #### Scenario: Removed elements absent
 - **WHEN** the page is rendered
@@ -135,14 +143,14 @@ The page SHALL show, with one dark theme, the window title bar with its controls
 - **THEN** they reference no remote URL, font service or remote import
 
 ### Requirement: Narrow window stacking
-When the window is 720px wide or narrower the sidebar SHALL stack above the chat area at full width, keeping every control reachable; above 720px the two columns SHALL be side by side.
+When the window is 720px wide or narrower the sidebar SHALL stack above the chat area at full width, keeping every control reachable; above 720px the two columns SHALL be side by side. This SHALL be implemented with a CSS media query and verified by reading the stylesheet plus a manual check of the running app.
 
-#### Scenario: Narrow window
-- **WHEN** the page is rendered 700px wide
-- **THEN** the sidebar is above the chat area and both span the full width
+#### Scenario: Stacking media query
+- **WHEN** the built stylesheet is read
+- **THEN** it has a `max-width: 720px` media query that stacks the sidebar above the chat area at full width, and no other rule stacks them
 
-#### Scenario: Boundary width
-- **WHEN** the page is rendered 720px wide and then 721px wide
+#### Scenario: Manual width check
+- **WHEN** the running app is resized to 720px and then 721px wide
 - **THEN** the sidebar is stacked at 720px and beside the chat at 721px
 
 ### Requirement: New conversation button
@@ -153,7 +161,7 @@ The sidebar SHALL start with a «Nueva conversación» button with a plus icon, 
 - **THEN** exactly one `{"type": "new_conversation"}` command is sent, the chat is empty and the composer has focus
 
 ### Requirement: Conversation list
-The page SHALL send `{"type": "list_conversations"}` when it is ready and after each turn `result`, and SHALL show the latest `conversations` items, newest first, by title, grouped by `last_ts` in local time under «Hoy», «Ayer», «Últimos 7 días» (2 to 7 days ago) and «Anteriores»; empty groups SHALL be hidden. An empty list SHALL show a short empty-state text.
+The page SHALL send `{"type": "list_conversations"}` when it is ready and after each turn `result`, and SHALL show the latest `conversations` items, newest first, by title, grouped by `last_ts` in local time under «Hoy», «Ayer», «Últimos 7 días» (2 to 7 calendar days ago, exactly 7 included) and «Anteriores» (more than 7); empty groups SHALL be hidden. An empty list SHALL show a short empty-state text.
 
 #### Scenario: Grouped by date
 - **WHEN** today is 2026-12-09 and items have `last_ts` on 2026-12-09, 2026-12-08, 2026-12-04 and 2026-11-20
@@ -172,7 +180,7 @@ The page SHALL send `{"type": "list_conversations"}` when it is ready and after 
 - **THEN** no group header is shown and an empty-state text is shown
 
 ### Requirement: Conversation search
-The sidebar SHALL have a labelled search input that filters the shown conversations, without sending any command, to those whose title contains the typed text as a case-insensitive and accent-insensitive substring. Groups left empty SHALL be hidden; clearing the input SHALL show the full list.
+The sidebar SHALL have a labelled search input that filters the shown conversations, without sending any command, to those whose title contains the typed text as a case-insensitive and accent-insensitive substring. The search text SHALL be local to the sidebar and not part of the global page state. Groups left empty SHALL be hidden; clearing the input SHALL show the full list.
 
 #### Scenario: Filter by title
 - **WHEN** the list holds `Compra de café` and `Reunión lunes` and the user types `CAFE`
@@ -198,7 +206,7 @@ Activating a conversation item SHALL send exactly `{"type": "resume_conversation
 - **THEN** the error is shown and the previously active item stays active
 
 ### Requirement: Account footer
-The sidebar bottom SHALL show, from the latest `google_account`, a 36px round photo, the name and «Conectado con Google» or «Sin conectar». Without `picture` it SHALL show the initials of `name` (first letter of its first two words), and without `name` the text «Tu cuenta» with a generic placeholder. Before any `google_account` it SHALL show «Tu cuenta» and «Sin conectar».
+The sidebar bottom SHALL show, from the latest `google_account`, a 36px round photo, the name and «Conectado con Google» or «Sin conectar». Without `picture` it SHALL show the initials of `name` (first letter of its first two words), and without `name` the text «Tu cuenta» with a generic placeholder. Before any `google_account` it SHALL show «Tu cuenta» and «Sin conectar». The connect or reconnect button follows "Connect Google control".
 
 #### Scenario: Connected with profile
 - **WHEN** a `google_account` event with `connected: true`, `name: "Ada Prueba"` and a `picture` data URL arrives
@@ -210,7 +218,7 @@ The sidebar bottom SHALL show, from the latest `google_account`, a 36px round ph
 
 #### Scenario: No profile yet
 - **WHEN** no `google_account` event has arrived
-- **THEN** the footer shows «Tu cuenta» and «Sin conectar»
+- **THEN** the footer shows «Tu cuenta», «Sin conectar» and the «Conectar con Google» button
 
 #### Scenario: Name rendered as text
 - **WHEN** the name is `<b>x</b>`
@@ -231,7 +239,7 @@ The chat area SHALL start with a header showing the Tony logo, the text «Tony»
 - **THEN** the header shows the logo, «Tony» and that image in a 32px circle, and no model pill
 
 ### Requirement: Message column
-Chat messages SHALL be laid out in a column centred in the chat area with a maximum width of 720px. User bubbles SHALL use background `#1C3B37` and rounded corners except bottom-right; agent bubbles SHALL use background `#141416` with a `#232327` border and rounded corners except bottom-left.
+Chat messages SHALL be laid out in a column centred in the chat area with a maximum width of 720px. User bubbles SHALL use background `#1C3B37` and agent bubbles background `#141416` with a `#232327` border. Bubble corners SHALL have a 10–16px radius except one 3px corner: bottom-right for user bubbles, bottom-left for agent bubbles.
 
 #### Scenario: Wide window
 - **WHEN** the chat area is 1100px wide
@@ -239,10 +247,10 @@ Chat messages SHALL be laid out in a column centred in the chat area with a maxi
 
 #### Scenario: Bubble shapes
 - **WHEN** one user and one agent message are shown
-- **THEN** the user bubble has a square bottom-right corner and the agent bubble a square bottom-left corner
+- **THEN** the user bubble has a 3px bottom-right corner, the agent bubble a 3px bottom-left corner, and every other corner a 10–16px radius
 
 ### Requirement: Composer placeholders and disclaimer
-The composer SHALL show an attach button that is disabled with accessible name «Adjuntar» and tooltip «Próximamente», keep the microphone button and the «Tony me habla» toggle, and show below it the text «La IA puede cometer errores. Verifica la información importante.»
+The composer SHALL show an attach button that is disabled with accessible name «Adjuntar archivo» and tooltip «Próximamente», keep the microphone button and the «Tony me habla» toggle, and show below it the text «La IA puede cometer errores. Verifica la información importante.»
 
 #### Scenario: Attach disabled
 - **WHEN** the user tries to activate the attach button
@@ -253,7 +261,7 @@ The composer SHALL show an attach button that is disabled with accessible name �
 - **THEN** the disclaimer text is visible below the composer
 
 ### Requirement: Focused dark palette
-The page SHALL use background `#0B0B0D`, surfaces `#141416` and `#19191C`, borders `#232327` and `#27272A`, text `#E5E7EB`, muted text `#8B8B93` and `#6B6B72`, accent `#2DD4BF`, the font stack Inter then system-ui, and corner radii between 10px and 16px. Every meaningful text and its background SHALL have a contrast ratio of at least 4.5:1.
+The page SHALL use background `#0B0B0D`, surfaces `#141416` and `#19191C`, borders `#232327` and `#27272A`, text `#E5E7EB`, muted text `#8B8B93`, `#6B6B72` only for decorative or disabled elements, accent `#2DD4BF`, the font stack Inter then system-ui, and corner radii between 10px and 16px except the 3px bubble corner and the 8px agent avatar. Every meaningful text and its background SHALL have a contrast ratio of at least 4.5:1.
 
 #### Scenario: Palette tokens
 - **WHEN** the built stylesheet is read

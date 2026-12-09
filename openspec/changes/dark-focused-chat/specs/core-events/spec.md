@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Google account event
-The core SHALL publish `google_account` {connected, name, picture}: `connected` is true when the local Google credential files are usable (checked without contacting Google); `name` is the stored profile name or `null`; `picture` is a `data:image/...;base64,` URL of the stored photo or `null`. It SHALL be published once when the core starts and after every `connect_google` attempt that ends `connected`.
+The core SHALL publish `google_account` {connected, name, picture}: `connected` is true when the local Google credentials are usable by the same offline check the Google MCP servers run before start (no network); `name` is the stored profile name or `null`; `picture` is a `data:image/...;base64,` URL of the stored photo or `null`. It SHALL be published once when the core starts and after every `connect_google` attempt that ends `connected`.
 
 #### Scenario: Start without connection
 - **WHEN** the core starts and no Tony-managed Google credential file exists
