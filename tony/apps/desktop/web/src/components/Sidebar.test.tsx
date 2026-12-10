@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { initialState } from "../state/reducer";
@@ -12,8 +12,8 @@ const items = [
 function show(over = {}) {
   const onCommand = vi.fn();
   const onSelect = vi.fn();
-  render(<Sidebar conversations={items} activeId="a" account={initialState().googleAccount} google="idle" onCommand={onCommand} onSelect={onSelect} {...over} />);
-  return { onCommand, onSelect };
+  const view = render(<Sidebar conversations={items} activeId="a" account={initialState().googleAccount} google="idle" onCommand={onCommand} onSelect={onSelect} {...over} />);
+  return { ...view, onCommand, onSelect };
 }
 
 describe("Sidebar", () => {
@@ -76,6 +76,63 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Plan de lanzamiento" }));
     fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
     expect(onSelect.mock.calls).toEqual([["b"], [null]]);
+  });
+
+  it("blocks both new and existing conversation navigation during a reply", () => {
+    const { onSelect } = show({ navigationDisabled: true });
+    for (const name of ["Nueva conversación", "Revisión de contrato", "Plan de lanzamiento"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Nueva conversación" }))
+      .toHaveAttribute("title", "Espera a que termine la respuesta");
+  });
+
+  it.each(["Nueva conversación", "Plan de lanzamiento"])("collapses after selecting %s", (name) => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar conversaciones" }));
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("button", { name: "Mostrar conversaciones" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("complementary")).toHaveAttribute("data-expanded", "false");
+  });
+
+  it("keeps search when resuming but clears it when starting a new conversation", () => {
+    show();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Plan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Plan de lanzamiento" }));
+    expect(search).toHaveValue("Plan");
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Revisión de contrato" })).toBeInTheDocument();
+  });
+
+  it("gives an untitled conversation a visible and accessible fallback", () => {
+    show({ conversations: [{ ...items[0], title: "" }] });
+    expect(screen.getByRole("button", { name: "Sin título" })).toHaveTextContent("Sin título");
+    expect(screen.getByRole("button", { name: "Sin título" })).toHaveAttribute("title", "Sin título");
+  });
+
+  it("regroups at successive local midnights while the window stays open", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 59, 59));
+    const { unmount } = show({ conversations: [
+      { ...items[0], last_ts: new Date(2026, 11, 9, 12).toISOString() },
+    ] });
+    try {
+      expect(screen.getByRole("heading", { name: "Hoy" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1100));
+      expect(screen.queryByRole("heading", { name: "Hoy" })).toBeNull();
+      expect(screen.getByRole("heading", { name: "Ayer" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(86_400_000));
+      expect(screen.queryByRole("heading", { name: "Ayer" })).toBeNull();
+      expect(screen.getByRole("heading", { name: "Últimos 7 días" })).toBeInTheDocument();
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
   });
 
   it("offers Google sign-in with a placeholder account", () => {

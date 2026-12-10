@@ -24,6 +24,9 @@ describe("modelLabel", () => {
     "claude-Opus-5-5",
     "claude-opus-5-5-2025",
     "claude-opus-5-123",
+    "claude--5-5",
+    "claude-opus-5-5-2025092",
+    "claude-opus-5-2025092",
   ])("keeps the unrecognised id %s unchanged", (id) => {
     expect(modelLabel(id)).toBe(id);
   });

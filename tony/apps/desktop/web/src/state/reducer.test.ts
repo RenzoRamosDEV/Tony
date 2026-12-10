@@ -125,6 +125,36 @@ describe("conversation navigation", () => {
       { kind: "conversation_selected", id: "old" }, summaries,
     ).activeConversationId).toBe("old");
   });
+
+  it("keeps the first conversation when the newest timestamps tie", () => {
+    const state = apply(
+      { kind: "conversation_selected", id: null }, turnResult("First reply"),
+      { type: "conversations", ts: TS, items: [
+        { id: "first", title: "First", last_ts: TS, message_count: 2 },
+        { id: "second", title: "Second", last_ts: TS, message_count: 2 },
+      ] },
+    );
+    expect(state.activeConversationId).toBe("first");
+  });
+
+  it("waits through empty refreshes until the first saved conversation appears", () => {
+    const empty = apply(
+      { kind: "conversation_selected", id: null }, turnResult("First reply"),
+      { type: "conversations", ts: TS, items: [] },
+    );
+    expect(empty.activeConversationId).toBeNull();
+    expect(empty.freshConversation).toBe("awaiting_list");
+    const saved = reduce(empty, { kind: "event", event: summaries, now: NOW });
+    expect(saved.activeConversationId).toBe("new");
+    expect(saved.freshConversation).toBeNull();
+  });
+
+  it.each([null, "saved"])("releases the previous turn when selecting %s", (id) => {
+    const before = apply(turnStarted(false));
+    const selected = reduce(before, { kind: "conversation_selected", id });
+    expect(selected.turnInProgress).toBe(false);
+    expect(selected.writes).toBe(true);
+  });
 });
 
 describe("chat", () => {
@@ -263,6 +293,10 @@ describe("confirmation", () => {
 });
 
 describe("PIN view", () => {
+  it("explains that a rejected PIN was incorrect", () => {
+    expect(apply(auth("locked", "wrong_pin")).pin.message).toBe("PIN incorrecto.");
+  });
+
   it.each(["start", "idle", "wrong_pin", "backoff"])("prompts for %s", (reason) => {
     expect(apply(auth("locked", reason)).pin.mode).toBe("prompt");
   });
