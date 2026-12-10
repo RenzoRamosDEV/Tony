@@ -459,6 +459,17 @@ pre {
   letter-spacing: -0.02em;
 }
 
+.model-pill {
+  padding: 3px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--input);
+  color: var(--subtle);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .brand-icon,
 .ai-avatar {
   display: inline-flex;

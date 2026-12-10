@@ -1,5 +1,6 @@
 import type {
   AuthEvent,
+  ConversationHistoryEvent,
   CoreEvent,
   ConversationSummary,
   GoogleAccountEvent,
@@ -16,6 +17,8 @@ export const AGENT_COLOURS: Record<string, string> = {
 };
 export const NEUTRAL = "#6B7280";
 const VOICE_LABEL = "Tú (voz)";
+const USER_LABEL = "Tú";
+const RESUMED_NOTICE = "Conversación reanudada";
 
 const PIN_MESSAGES: Record<string, string> = {
   start: "Introduzca el PIN de Edith para permitir tareas delegadas.",
@@ -85,6 +88,7 @@ export interface UiState {
   activeConversationId: string | null;
   pendingResume: { previousId: string | null } | null;
   freshConversation: "awaiting_result" | "awaiting_list" | null;
+  assistantModel: string | null;
 }
 
 export type UiAction =
@@ -111,6 +115,7 @@ export function initialState(): UiState {
     activeConversationId: null,
     pendingResume: null,
     freshConversation: null,
+    assistantModel: null,
   };
 }
 
@@ -210,6 +215,20 @@ function onGoogleAuth(state: UiState, event: GoogleAuthEvent): UiState {
   return { ...addNotice(state, googleNotice(event)), google: "idle" };
 }
 
+function onHistory(state: UiState, event: ConversationHistoryEvent): UiState {
+  if (event.id !== state.activeConversationId) {
+    return state;
+  }
+  const cleared: UiState = { ...state, messages: [], pendingResume: null };
+  const replayed = event.messages.reduce<UiState>(
+    (next, message) => message.role === "user"
+      ? addMessage(next, "user", "user", USER_LABEL, message.text)
+      : addMessage(next, "agent", message.agent, title(message.agent), message.text),
+    cleared,
+  );
+  return addNotice(replayed, RESUMED_NOTICE);
+}
+
 function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
   switch (event.type) {
     case "turn_started":
@@ -251,6 +270,10 @@ function onEvent(state: UiState, event: CoreEvent, now: number): UiState {
       return onGoogleAuth(state, event);
     case "google_account":
       return { ...state, googleAccount: { connected: event.connected, name: event.name, picture: event.picture } };
+    case "conversation_history":
+      return onHistory(state, event);
+    case "assistant_model":
+      return { ...state, assistantModel: event.name };
     case "conversations": {
       if (state.freshConversation !== "awaiting_list") {
         return { ...state, conversations: event.items };
@@ -275,14 +298,14 @@ export function reduce(state: UiState, action: UiAction): UiState {
     case "event":
       return onEvent(state, action.event, action.now);
     case "sent":
-      return addMessage({ ...state, turnInProgress: true }, "user", "user", "Tú", action.text);
+      return addMessage({ ...state, turnInProgress: true }, "user", "user", USER_LABEL, action.text);
     case "conversation_selected": {
       const selected: UiState = {
         ...state, activeConversationId: action.id, messages: [], writes: true, turnInProgress: false,
         pendingResume: action.id === null ? null : { previousId: state.activeConversationId },
         freshConversation: action.id === null ? "awaiting_result" : null,
       };
-      return action.id === null ? selected : addNotice(selected, "Conversación reanudada");
+      return action.id === null ? selected : addNotice(selected, RESUMED_NOTICE);
     }
     case "confirmation_answered":
       return { ...state, confirmation: null };
