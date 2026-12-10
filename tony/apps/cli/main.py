@@ -30,6 +30,7 @@ from tony.apps.cli.shared import (
     table,
     usage_error,
 )
+from tony.apps.console import use_utf8_streams
 from tony.core.clarification.cli import CliClarifier
 from tony.core.config.errors import DefinitionError
 from tony.core.config.reload import ChangeStream
@@ -335,6 +336,7 @@ def create_app(
         ] = False,
     ) -> None:
         """Tony: asistente personal local. Without a command, opens the desktop app."""
+        use_utf8_streams()
         if context.invoked_subcommand is None:
             (desktop_launcher or launch_desktop)(focus=focus)
         elif focus:

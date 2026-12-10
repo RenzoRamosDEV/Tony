@@ -92,7 +92,7 @@ export function App({ connect = connectBridge }: Props) {
           navigationDisabled={state.turnInProgress || state.confirmation !== null || state.voice.state === "listening"}
         />
         <main className="chat-main">
-          <ChatHeader account={state.googleAccount} />
+          <ChatHeader account={state.googleAccount} model={state.assistantModel} />
           <Chat messages={state.messages} confirmation={state.confirmation} onAnswer={answer} focusRequest={focusRequest} />
           <Composer key={composerKey} autoFocus={composerKey > 0} onSend={sendText} voice={state.voice} replyMode={state.replyMode} onCommand={send} />
         </main>

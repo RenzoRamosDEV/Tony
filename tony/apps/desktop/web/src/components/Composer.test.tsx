@@ -54,6 +54,42 @@ describe("Composer", () => {
     expect(onSend.mock.calls).toEqual([["hola"]]);
   });
 
+  it("keeps legacy IME Enter keycode 229 pending until a normal Enter", () => {
+    const onSend = vi.fn();
+    render(<Composer onSend={onSend} />);
+    const input = screen.getByRole("textbox", { name: "Mensaje" });
+    fireEvent.change(input, { target: { value: "componiendo" } });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: false });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input).toHaveValue("componiendo");
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 13, isComposing: false });
+    expect(onSend.mock.calls).toEqual([["componiendo"]]);
+    expect(input).toHaveValue("");
+  });
+
+  it("returns focus to the textarea after clicking send", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<Composer onSend={onSend} />);
+    const input = screen.getByRole("textbox", { name: "Mensaje" });
+    await user.type(input, "hola");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(onSend.mock.calls).toEqual([["hola"]]);
+    expect(input).toHaveFocus();
+  });
+
+  it("shows working microphone and spoken-reply controls when supplied", () => {
+    const onSend = vi.fn();
+    const onCommand = vi.fn();
+    render(<Composer onSend={onSend} voice={{ state: "ready", reason: null }} replyMode="text" onCommand={onCommand} />);
+    fireEvent.click(screen.getByRole("button", { name: "Micrófono" }));
+    const speak = screen.getByRole("switch", { name: "Tony me habla" });
+    expect(speak).not.toBeChecked();
+    fireEvent.click(speak);
+    expect(onCommand.mock.calls).toEqual([[{ type: "listen" }], [{ type: "set_mode", mode: "both" }]]);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it("ignores empty and whitespace-only text", async () => {
     const onSend = vi.fn();
     render(<Composer onSend={onSend} />);

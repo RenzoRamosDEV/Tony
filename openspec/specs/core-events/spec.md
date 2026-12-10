@@ -84,3 +84,111 @@ While a listening session captures audio or synthesised speech is playing, the c
 #### Scenario: Level fields
 - **WHEN** the latest microphone window has an RMS of 0.05
 - **THEN** the event is `{"type": "voice_level", "ts": "<ts>", "source": "input", "level": 0.25}`
+
+### Requirement: Conversation management commands
+The core SHALL accept `ListConversations`, `ResumeConversation{id}` and `DeleteConversation{id}` UI commands, validated like other commands. `ListConversations` SHALL publish `conversations{items}` with the list entries (`id`, `title`, `message_count`, `last_ts`). `DeleteConversation` SHALL publish the refreshed `conversations` event. An unknown id on resume or delete SHALL publish an `error` event naming the command and change nothing.
+
+#### Scenario: List
+- **WHEN** `ListConversations` is sent and two conversations are stored
+- **THEN** one `conversations` event is published with two items, newest first
+
+#### Scenario: Resume
+- **WHEN** `ResumeConversation` with a stored id is sent
+- **THEN** later messages are stored under that id and no `token`, `result` or confirmation event is published by the resume itself
+
+#### Scenario: Unknown id
+- **WHEN** `ResumeConversation` with an unknown id is sent
+- **THEN** an `error` event is published and the current conversation id is unchanged
+
+#### Scenario: Extra fields rejected
+- **WHEN** `ResumeConversation` is sent without `id`
+- **THEN** parsing fails with an error naming the type and field
+
+### Requirement: Conversations event
+The event `conversations` SHALL carry `items`, a list of `{id, title, message_count, last_ts}`, with the standard envelope. Existing event types and fields MUST NOT change.
+
+#### Scenario: Event shape
+- **WHEN** the event is built for one conversation
+- **THEN** it equals `{"type": "conversations", "ts": "<ts>", "items": [{"id": "<id>", "title": "<title>", "message_count": 2, "last_ts": "<ts>"}]}`
+
+### Requirement: Google auth event
+For a Google sign-in started from a user interface the core SHALL publish `google_auth` {state, reason, detail, missing_scopes}: `state` is `pending` when the browser was opened, then exactly one of `connected` or `failed`. `reason` and `detail` are `null` unless `failed`; `missing_scopes` maps a service to its missing scopes and is `{}` unless `connected` with a partial grant.
+
+#### Scenario: Pending then connected
+- **WHEN** a `connect_google` command succeeds with every scope granted
+- **THEN** the events `{"type": "google_auth", "ts": "<ts>", "state": "pending", "reason": null, "detail": null, "missing_scopes": {}}` and then `{"type": "google_auth", "ts": "<ts>", "state": "connected", "reason": null, "detail": null, "missing_scopes": {}}` are published
+
+#### Scenario: Connected with missing scopes
+- **WHEN** the grant lacks `spreadsheets`
+- **THEN** the final event has `state: "connected"` and `missing_scopes: {"drive": ["https://www.googleapis.com/auth/spreadsheets"]}`
+
+#### Scenario: Not configured
+- **WHEN** `connect_google` arrives and `GOOGLE_CLIENT_ID` is undefined
+- **THEN** exactly one event `google_auth` with `state: "failed"`, `reason: "not_configured"` and `detail: "GOOGLE_CLIENT_ID"` is published and no `pending` event precedes it
+
+#### Scenario: No secret in the event
+- **WHEN** any `google_auth` event is published
+- **THEN** it contains no token, authorization code, PKCE verifier or client secret
+
+### Requirement: Google account event
+The core SHALL publish `google_account` {connected, name, picture}: `connected` is true when the local Google credentials are usable by the same offline check the Google MCP servers run before start (no network); `name` is the stored profile name or `null`; `picture` is a `data:image/...;base64,` URL of the stored photo or `null`. It SHALL be published once when the core starts and after every `connect_google` attempt that ends `connected`.
+
+#### Scenario: Start without connection
+- **WHEN** the core starts and no Tony-managed Google credential file exists
+- **THEN** the event `{"type": "google_account", "ts": "<ts>", "connected": false, "name": null, "picture": null}` is published
+
+#### Scenario: Start with stored profile
+- **WHEN** the core starts, the credential files are usable and the profile holds name `Ada Prueba` and a PNG photo
+- **THEN** a `google_account` event with `connected: true`, `name: "Ada Prueba"` and `picture` starting with `data:image/png;base64,` is published
+
+#### Scenario: Connected without profile
+- **WHEN** the files are usable but no profile file exists (connected before `openid` and `profile` were requested)
+- **THEN** the event has `connected: true`, `name: null` and `picture: null`
+
+#### Scenario: After a successful connect
+- **WHEN** a `connect_google` attempt ends with a `google_auth` `connected` event
+- **THEN** a `google_account` event reflecting the newly stored profile is published after that `google_auth` event
+
+#### Scenario: Failed connect publishes no account event
+- **WHEN** a `connect_google` attempt ends `failed`
+- **THEN** no `google_account` event is published by that attempt
+
+### Requirement: Google account event carries no secret
+A `google_account` event SHALL contain only `connected`, `name` and `picture` besides the envelope; it MUST NOT contain the `id_token`, any token, the email address, the Google subject id or the picture's remote URL.
+
+#### Scenario: No identity secrets
+- **WHEN** a `google_account` event is published after a connect whose `id_token` holds `sub`, `email` and a `picture` URL
+- **THEN** the event contains none of the `id_token`, `sub`, `email` or the remote picture URL
+
+### Requirement: New conversation command
+The core SHALL accept the UI command `new_conversation` {} with no other field. It SHALL start a fresh conversation for the next messages and then publish the refreshed `conversations` event. Extra fields SHALL be rejected with an `error` event naming `new_conversation`.
+
+#### Scenario: Fresh conversation
+- **WHEN** conversation A is current and `{"type": "new_conversation"}` is sent, then the user writes `Hola`
+- **THEN** a `conversations` event is published after the command and `Hola` is stored under a new id different from A
+
+#### Scenario: Extra fields rejected
+- **WHEN** `{"type": "new_conversation", "id": "x"}` is sent
+- **THEN** an `error` event naming `new_conversation` is published and the current conversation is unchanged
+
+### Requirement: Conversation history event
+After a successful `resume_conversation` the core SHALL publish `conversation_history` {id, messages}: `id` is the resumed id and `messages` its display history, oldest first, each `{role: "user", text}` or `{role: "assistant", agent, text}`. A resume that fails SHALL publish no `conversation_history`. No other command SHALL publish it.
+
+#### Scenario: Resume publishes the history
+- **WHEN** conversation `old` holds the user message `Hola` and the `jarvis` reply `Buenas`, and `{"type": "resume_conversation", "id": "old"}` is sent
+- **THEN** the event `{"type": "conversation_history", "ts": "<ts>", "id": "old", "messages": [{"role": "user", "text": "Hola"}, {"role": "assistant", "agent": "jarvis", "text": "Buenas"}]}` is published
+
+#### Scenario: Unknown id publishes no history
+- **WHEN** `{"type": "resume_conversation", "id": "nope"}` is sent and no conversation `nope` exists
+- **THEN** an `error` event naming `resume_conversation` is published and no `conversation_history` event is published
+
+### Requirement: Assistant model event
+The core SHALL publish `assistant_model` {name} once when it starts, where `name` is the model id the front agent's turns use, after resolving the agent's model alias with the configured models. It SHALL contain no field besides the envelope and `name`.
+
+#### Scenario: Start publishes the front model
+- **WHEN** the core starts with front agent `jarvis` declaring model alias `claude-haiku` and the models map `claude-haiku: claude-haiku-5-5`
+- **THEN** the event `{"type": "assistant_model", "ts": "<ts>", "name": "claude-haiku-5-5"}` is published
+
+#### Scenario: Failed start publishes no model
+- **WHEN** the core fails to start because the configuration is invalid
+- **THEN** no `assistant_model` event is published

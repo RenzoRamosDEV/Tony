@@ -9,6 +9,8 @@ from tony.core.logging.task_log import Clock, utc_now
 
 HISTORY_FILE = "memory/conversations.sqlite"
 HISTORY_WINDOW = 20
+# Newest stored messages a resumed conversation shows; bounds one page event.
+DISPLAY_LIMIT = 200
 Role = Literal["user", "assistant"]
 
 _SCHEMA = """
@@ -112,6 +114,9 @@ class HistoryStore:
             (conversation_id, limit),
         ).fetchall()
         return [StoredMessage(*row) for row in reversed(newest_first)]
+
+    def display_history(self, conversation_id: str) -> list[StoredMessage]:
+        return [m for m in self.recent(conversation_id, DISPLAY_LIMIT) if m.content.strip()]
 
     def list_conversations(self, limit: int = LIST_LIMIT) -> list[ConversationSummary]:
         return self._summaries("", (), limit)

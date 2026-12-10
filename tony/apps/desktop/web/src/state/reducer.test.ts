@@ -125,6 +125,36 @@ describe("conversation navigation", () => {
       { kind: "conversation_selected", id: "old" }, summaries,
     ).activeConversationId).toBe("old");
   });
+
+  it("keeps the first conversation when the newest timestamps tie", () => {
+    const state = apply(
+      { kind: "conversation_selected", id: null }, turnResult("First reply"),
+      { type: "conversations", ts: TS, items: [
+        { id: "first", title: "First", last_ts: TS, message_count: 2 },
+        { id: "second", title: "Second", last_ts: TS, message_count: 2 },
+      ] },
+    );
+    expect(state.activeConversationId).toBe("first");
+  });
+
+  it("waits through empty refreshes until the first saved conversation appears", () => {
+    const empty = apply(
+      { kind: "conversation_selected", id: null }, turnResult("First reply"),
+      { type: "conversations", ts: TS, items: [] },
+    );
+    expect(empty.activeConversationId).toBeNull();
+    expect(empty.freshConversation).toBe("awaiting_list");
+    const saved = reduce(empty, { kind: "event", event: summaries, now: NOW });
+    expect(saved.activeConversationId).toBe("new");
+    expect(saved.freshConversation).toBeNull();
+  });
+
+  it.each([null, "saved"])("releases the previous turn when selecting %s", (id) => {
+    const before = apply(turnStarted(false));
+    const selected = reduce(before, { kind: "conversation_selected", id });
+    expect(selected.turnInProgress).toBe(false);
+    expect(selected.writes).toBe(true);
+  });
 });
 
 describe("chat", () => {
@@ -263,6 +293,10 @@ describe("confirmation", () => {
 });
 
 describe("PIN view", () => {
+  it("explains that a rejected PIN was incorrect", () => {
+    expect(apply(auth("locked", "wrong_pin")).pin.message).toBe("PIN incorrecto.");
+  });
+
   it.each(["start", "idle", "wrong_pin", "backoff"])("prompts for %s", (reason) => {
     expect(apply(auth("locked", reason)).pin.mode).toBe("prompt");
   });
@@ -320,7 +354,7 @@ describe("speak-only turn", () => {
 describe("state shape", () => {
   it("holds the chat view and pending conversation navigation", () => {
     expect(Object.keys(initialState()).sort()).toEqual(
-      ["activeConversationId", "confirmation", "conversations", "freshConversation", "google", "googleAccount", "messages", "nextId", "pendingResume", "pin", "replyMode", "turnInProgress", "voice", "writes"],
+      ["activeConversationId", "assistantModel", "confirmation", "conversations", "freshConversation", "google", "googleAccount", "messages", "nextId", "pendingResume", "pin", "replyMode", "turnInProgress", "voice", "writes"],
     );
   });
 });
@@ -464,5 +498,68 @@ describe("google sign-in", () => {
     const done = reduce(refused, { kind: "event", event: google("connected"), now: NOW });
     expect(done.google).toBe("idle");
     expect(notices(done)).toEqual(["Google conectado"]);
+  });
+});
+
+describe("resumed conversation history", () => {
+  const history = (id: string, messages: { role: "user" | "assistant"; agent?: string; text: string }[]): CoreEvent =>
+    ({ type: "conversation_history", ts: TS, id, messages }) as CoreEvent;
+  const shown = (state: UiState) => state.messages.map((m) => [m.kind, m.agent, m.label, m.text, m.open]);
+
+  it("replaces the chat with user and agent bubbles followed by the resume notice", () => {
+    const state = apply(
+      { kind: "sent", text: "Antes" }, turnResult("Respuesta previa"),
+      { kind: "conversation_selected", id: "old" },
+      history("old", [
+        { role: "user", text: "Hola" },
+        { role: "assistant", agent: "jarvis", text: "Buenas **tardes**" },
+        { role: "assistant", agent: "viernes", text: "Hecho" },
+      ]),
+    );
+    expect(shown(state)).toEqual([
+      ["user", "user", "Tú", "Hola", false],
+      ["agent", "jarvis", "Jarvis", "Buenas **tardes**", false],
+      ["agent", "viernes", "Viernes", "Hecho", false],
+      ["notice", "system", "", "Conversación reanudada", false],
+    ]);
+    expect(state.messages.map((m) => m.colour)).toEqual(["#6B7280", "#2F6FED", "#2E9E5B", "#6B7280"]);
+    expect(new Set(state.messages.map((m) => m.id)).size).toBe(4);
+    expect(state.nextId).toBe(Math.max(...state.messages.map((m) => m.id)) + 1);
+  });
+
+  it("shows only the notice for an empty history", () => {
+    const state = apply({ kind: "conversation_selected", id: "old" }, history("old", []));
+    expect(shown(state)).toEqual([["notice", "system", "", "Conversación reanudada", false]]);
+  });
+
+  it("ignores history for a conversation that is not being resumed", () => {
+    const resumed = apply({ kind: "conversation_selected", id: "b" });
+    expect(reduce(resumed, { kind: "event", event: history("a", [{ role: "user", text: "x" }]), now: NOW })).toBe(resumed);
+    expect(apply(history("a", [{ role: "user", text: "x" }])).messages).toEqual([]);
+  });
+
+  it("confirms the resume so a later resume error does not roll the selection back", () => {
+    const state = apply(
+      { kind: "conversation_selected", id: "old" }, history("old", []), error("resume_conversation"),
+    );
+    expect(state.activeConversationId).toBe("old");
+    expect(state.pendingResume).toBeNull();
+  });
+
+  it("lets the next turn stream after the history", () => {
+    const state = apply(
+      { kind: "conversation_selected", id: "old" },
+      history("old", [{ role: "assistant", agent: "jarvis", text: "Previa" }]),
+      token("jarvis", "Nueva"),
+    );
+    expect(state.messages.filter((m) => m.kind === "agent").map((m) => m.text)).toEqual(["Previa", "Nueva"]);
+  });
+});
+
+describe("assistant model", () => {
+  it("is unknown at start and keeps the latest name", () => {
+    expect(initialState().assistantModel).toBeNull();
+    const model = (name: string): CoreEvent => ({ type: "assistant_model", ts: TS, name }) as CoreEvent;
+    expect(apply(model("claude-haiku-5-5"), model("claude-opus-5-5")).assistantModel).toBe("claude-opus-5-5");
   });
 });

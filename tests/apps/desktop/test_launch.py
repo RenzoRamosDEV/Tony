@@ -43,6 +43,21 @@ def test_a_running_instance_answers_and_no_window_opens(qtbot, tmp_path):
     assert (channel.sent, seen, runtimes) == (["show"], [], [])
 
 
+def test_desktop_configures_console_before_startup(qtbot, tmp_path, monkeypatch):
+    events = []
+    monkeypatch.setattr(
+        desktop_app, "use_utf8_streams", lambda: events.append("utf8"), raising=False
+    )
+
+    class Channel(FakeChannel):
+        def send(self, message):
+            events.append("channel")
+            return super().send(message)
+
+    assert launch(tmp_path, channel=Channel(answers=True)) == 0
+    assert events == ["utf8", "channel"]
+
+
 def test_focus_asks_the_running_instance_to_focus(qtbot, tmp_path):
     channel = FakeChannel(answers=True)
 

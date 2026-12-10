@@ -155,6 +155,21 @@ export interface ConversationsEvent extends Base {
   items: ConversationSummary[];
 }
 
+export type HistoryMessage =
+  | { role: "user"; text: string }
+  | { role: "assistant"; agent: string; text: string };
+
+export interface ConversationHistoryEvent extends Base {
+  type: "conversation_history";
+  id: string;
+  messages: HistoryMessage[];
+}
+
+export interface AssistantModelEvent extends Base {
+  type: "assistant_model";
+  name: string;
+}
+
 export type CoreEvent =
   | TokenEvent
   | ProgressEvent
@@ -173,7 +188,9 @@ export type CoreEvent =
   | VoiceStateEvent
   | GoogleAuthEvent
   | GoogleAccountEvent
-  | ConversationsEvent;
+  | ConversationsEvent
+  | ConversationHistoryEvent
+  | AssistantModelEvent;
 
 export type Command =
   | { type: "send_message"; text: string; origin?: Origin }

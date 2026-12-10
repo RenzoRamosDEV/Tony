@@ -36,7 +36,7 @@
 - [x] 5.1 Write failing tests then restyle bubbles: centred 720px column, user right `#1C3B37` with a 3px bottom-right corner, agent left `#141416` + border with a 3px bottom-left corner (other corners 10–16px), accent rounded-square avatar (8px radius), agent name visually hidden but exposed to assistive tech, markdown paragraphs/lists; verify bubble tests and existing markdown tests
 - [x] 5.2 Write failing tests then replace the input with an auto-growing textarea (Enter sends, Shift+Enter new line, blank not sent), circular accent send button, disabled attach button named «Adjuntar archivo» («Próximamente»), microphone and «Tony me habla» kept, and the disclaimer; verify composer tests
 - [x] 5.3 Write failing tests then ensure every icon-only button has an `aria-label` and focus is visible; verify accessibility tests over sidebar and composer
-- [ ] 5.4 Review the changed TS modules for likely surviving mutants and add tests or justify them (no TS mutation tool)
+- [x] 5.4 Review the changed TS modules for likely surviving mutants and add tests or justify them (no TS mutation tool)
 - [x] 5.5 Verify fixtures use only invented names (e.g. `Ada Prueba`) and generated images, then run the web test suite and build (`npm test`, `npm run build`) and confirm both pass
 
 ## 6. Integration

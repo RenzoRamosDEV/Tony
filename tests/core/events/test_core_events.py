@@ -7,6 +7,7 @@ import pytest
 from tony.core.config.placeholders import SecretMasker
 from tony.core.events import core_events as ev
 from tony.core.events.messages import Ruling, TaskResult
+from tony.core.memory.history import StoredMessage
 
 MADRID = timezone(timedelta(hours=1))
 NOW = datetime(2026, 11, 1, 10, 0, 5, tzinfo=MADRID)
@@ -223,6 +224,31 @@ CASES = [
         },
     ),
     (
+        ev.conversation_history("old", []),
+        {"type": "conversation_history", "id": "old", "messages": []},
+    ),
+    (
+        ev.conversation_history(
+            "old",
+            [
+                StoredMessage("user", "jarvis", "Hola"),
+                StoredMessage("assistant", "viernes", "Buenas"),
+            ],
+        ),
+        {
+            "type": "conversation_history",
+            "id": "old",
+            "messages": [
+                {"role": "user", "text": "Hola"},
+                {"role": "assistant", "agent": "viernes", "text": "Buenas"},
+            ],
+        },
+    ),
+    (
+        ev.assistant_model("claude-opus-5-5"),
+        {"type": "assistant_model", "name": "claude-opus-5-5"},
+    ),
+    (
         ev.google_auth("failed", reason="timeout"),
         {
             "type": "google_auth",
@@ -401,3 +427,21 @@ def test_google_auth_pending_then_connected_matches_golden():
 
 def test_google_account_uses_the_injected_clock():
     assert ev.google_account(True, "Ana", None, clock=clock)["ts"] == TS
+
+
+GOLDEN_CHAT = Path(__file__).resolve().parents[2] / "golden" / "chat" / "history_and_model.jsonl"
+
+
+def test_history_and_model_events_match_golden():
+    messages = [
+        StoredMessage("user", "jarvis", "Hola"),
+        StoredMessage("assistant", "jarvis", "Buenas"),
+    ]
+    events = [
+        ev.assistant_model("claude-haiku-5-5", clock=clock),
+        ev.conversation_history("old", messages, clock=clock),
+    ]
+
+    lines = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events)
+
+    assert lines == GOLDEN_CHAT.read_text(encoding="utf-8")

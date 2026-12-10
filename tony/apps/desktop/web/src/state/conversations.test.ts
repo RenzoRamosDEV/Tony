@@ -50,6 +50,29 @@ describe("conversation state and selectors", () => {
       .flatMap((group) => group.items)).toEqual([coffee]);
   });
 
+  it("puts two calendar days ago in the last week, not yesterday", () => {
+    const now = new Date(2026, 11, 9, 12);
+    const summary = item("two-days", new Date(2026, 11, 7, 12).toISOString());
+    expect(conversationGroups([summary], "", now)).toEqual([{ label: "Últimos 7 días", items: [summary] }]);
+  });
+
+  it.each(["revision del cafe pendiente", "REVISIÓN DEL CAFÉ PENDIENTE", "revisio\u0301n del cafe\u0301 pendiente"])(
+    "ignores every accent in both the title and query %s", (query) => {
+      const summary = item("accents", "2026-12-09", "Revisión del café pendiente");
+      expect(conversationGroups([summary], query).flatMap((group) => group.items)).toEqual([summary]);
+    },
+  );
+
+  it("sorts invalid dates after valid recent historical dates regardless of input order", () => {
+    const unknown = item("unknown", "invalid");
+    const older = item("older", "2020-01-01T10:00:00Z");
+    const newer = item("newer", "2021-01-01T10:00:00Z");
+    const now = new Date(2026, 11, 9, 12);
+    expect(conversationGroups([unknown, older, newer], "", now)).toEqual([
+      { label: "Anteriores", items: [newer, older, unknown] },
+    ]);
+  });
+
   it("filters trimmed search text without case or accent sensitivity and hides empty groups", () => {
     const items = [item("a", "2026-12-09", "Revisión del contrato"), item("b", "2026-12-08", "Lanzamiento")];
     expect(conversationGroups(items, "  REVISION ", new Date(2026, 11, 9)).flatMap((g) => g.items)).toEqual([items[0]]);

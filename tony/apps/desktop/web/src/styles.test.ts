@@ -195,3 +195,18 @@ describe("removed styling", () => {
     },
   );
 });
+
+describe("model pill", () => {
+  it("is a small rounded pill in the dark palette with AA text", () => {
+    const pill = block(/\.model-pill \{[^}]*\}/);
+    expect(pill).toContain("background: var(--input)");
+    expect(pill).toContain("border: 1px solid var(--input-border)");
+    expect(pill).toContain("color: var(--subtle)");
+    expect(pill).toContain("border-radius: 999px");
+    expect(pill).toContain("font-size: 12px");
+    expect(variable(theme, "--input").toLowerCase()).toBe("#19191c");
+    expect(variable(theme, "--input-border").toLowerCase()).toBe("#27272a");
+    expect(variable(theme, "--subtle").toLowerCase()).toBe("#8b8b93");
+    expect(contrast(variable(theme, "--subtle"), variable(theme, "--input"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
