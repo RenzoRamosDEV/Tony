@@ -93,3 +93,41 @@ Resuming a conversation SHALL set the conversation id used for new messages to t
 #### Scenario: Nothing else restored
 - **WHEN** a conversation that once had an allow-always answer is resumed
 - **THEN** no policy, session or confirmation state changes
+
+### Requirement: Start a new conversation
+Starting a new conversation SHALL set a newly created conversation id for the next messages, without deleting or changing any stored message. The new conversation SHALL appear in the conversation list only once it holds a message. A turn already running SHALL keep the id it started with, and the history sent to the model on the next turn SHALL include no message of earlier conversations.
+
+#### Scenario: Next turn starts empty
+- **WHEN** conversation A has 3 messages, a new conversation is started and the user writes `Hola`
+- **THEN** the turn includes no earlier message, `Hola` is stored under a new id and A still has its 3 messages
+
+#### Scenario: Empty conversation not listed
+- **WHEN** a new conversation is started and no message is written
+- **THEN** the conversation list does not contain the new id
+
+#### Scenario: Running turn keeps its id
+- **WHEN** a turn of conversation A is running and a new conversation is started
+- **THEN** that turn's reply is stored under A
+
+### Requirement: Conversation display history
+The display history of a conversation SHALL be read from the stored messages without changing them: the last 200 stored messages of that conversation, oldest first, keeping role, agent and content, then dropping messages whose content is empty or only whitespace. Content SHALL be returned as stored (already masked).
+
+#### Scenario: Oldest first
+- **WHEN** conversation `a` stores `uno`, `dos`, `tres` in that order
+- **THEN** its display history is `uno`, `dos`, `tres`
+
+#### Scenario: Bound at 200
+- **WHEN** conversation `a` stores 201 messages numbered 1 to 201
+- **THEN** its display history holds 200 messages, from 2 to 201
+
+#### Scenario: Exactly 200 kept
+- **WHEN** conversation `a` stores exactly 200 messages
+- **THEN** its display history holds all 200
+
+#### Scenario: Blank messages skipped
+- **WHEN** conversation `a` stores `Hola`, an assistant reply that is empty and an assistant reply of three spaces
+- **THEN** its display history holds only `Hola`
+
+#### Scenario: Other conversations excluded
+- **WHEN** conversations `a` and `b` each store one message
+- **THEN** the display history of `a` holds only the message of `a`
