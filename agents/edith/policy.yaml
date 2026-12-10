@@ -1,8 +1,5 @@
 default: confirm
 rules:
-- match: google-calendar.manage-accounts
-  verdict: allow
-  id: user-always/google-calendar.manage-accounts
 - match: filesystem.read_*
   verdict: allow
 - match: filesystem.list_*
@@ -29,6 +26,8 @@ rules:
   verdict: allow
 - match: github.*
   verdict: confirm
+- match: google-calendar.manage-accounts
+  verdict: deny
 - match:
   - google-calendar.list-*
   - google-calendar.search-events

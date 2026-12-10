@@ -19,7 +19,7 @@ RESERVED_SERVER = "tony"
 SERVER_NAME = re.compile(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*")
 PERMISSION_KEYS = {"allow", "confirm"}
 POLICY_FILE = "agents/edith/policy.yaml"
-_STDIO_ONLY = {"args", "env", "isolation"}
+_STDIO_ONLY = {"args", "env", "cwd", "isolation"}
 _HTTP_ONLY = {"headers"}
 
 
@@ -38,6 +38,7 @@ class McpServer(BaseModel):
     command: str | None = None
     args: list[str] = []
     env: dict[str, str] = {}
+    cwd: str | None = None
     url: str | None = None
     headers: dict[str, str] = {}
     isolation: Isolation | None = None

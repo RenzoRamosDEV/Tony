@@ -1,9 +1,12 @@
 import asyncio
+import dataclasses
 import os
+import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +18,11 @@ from tony.core.config.settings import VoiceSettings, load_config
 from tony.core.config.watcher import watch_config
 from tony.core.events import core_events
 from tony.core.events.core_events import Event, MaskingPublisher, Origin, Publisher
+from tony.core.google.client import GoogleClient, MissingClient, client_from
+from tony.core.google.defaults import default_ports
+from tony.core.google.files import GoogleFiles, WriteFailed
+from tony.core.google.flow import DEFAULT_TIMEOUT, Connected, Failed, connect
+from tony.core.google.ports import GooglePorts
 from tony.core.guard.broker import ConfirmationBroker
 from tony.core.guard.pin import PinStore
 from tony.core.guard.policy import load_policy_with_version
@@ -29,6 +37,7 @@ from tony.core.orchestrator.commands import (
     Cancel,
     Command,
     Confirm,
+    ConnectGoogle,
     DeleteConversation,
     InvalidCommand,
     ListConversations,
@@ -92,6 +101,9 @@ class CoreRuntime:
         waiting_after_s: float = WAITING_AFTER_S,
         changes: ChangeStream = watch_config,
         voice: VoiceService | None = None,
+        google_ports: Callable[[], GooglePorts] = default_ports,
+        google_clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        google_timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         self._root = root
         self._publish = publish
@@ -103,6 +115,12 @@ class CoreRuntime:
         self._waiting_after_s = waiting_after_s
         self._changes = changes
         self.voice = voice
+        self._google_ports = google_ports
+        self._google_clock = google_clock
+        self._google_timeout = google_timeout
+        self._google_attempt: asyncio.Task[None] | None = None
+        # Held for each turn; the Google sign-in writes credentials only between turns.
+        self._turn_gate = asyncio.Lock()
         self._stop_watching = asyncio.Event()
         self._commands: asyncio.Queue[Any] = asyncio.Queue()
         self._turns: asyncio.Queue[tuple[str, Origin]] = asyncio.Queue()
@@ -263,6 +281,63 @@ class CoreRuntime:
             self._resume(command.id)
         elif isinstance(command, DeleteConversation):
             self._delete(command.id)
+        elif isinstance(command, ConnectGoogle):
+            self._connect_google()
+
+    def _connect_google(self) -> None:
+        self.conversation.note_activity()
+        if not self.session.unlocked:
+            self._publish(core_events.google_auth("failed", reason="locked"))
+            return
+        if self._google_attempt is not None and not self._google_attempt.done():
+            self._publish(core_events.google_auth("failed", reason="in_progress"))
+            return
+        variables = load_variables(self._root, self._environ)
+        client = client_from(variables)
+        if isinstance(client, MissingClient):
+            self._publish(
+                core_events.google_auth("failed", reason="not_configured", detail=client.detail)
+            )
+            return
+        files = GoogleFiles.under_home(Path(variables.values["HOME"]))
+        self._google_attempt = asyncio.create_task(self._sign_in_to_google(client, files))
+
+    async def _sign_in_to_google(self, client: GoogleClient, files: GoogleFiles) -> None:
+        try:
+            result = await self._google_flow(client)
+        except Exception:
+            result = Failed("authorization_failed")
+        if isinstance(result, Connected):
+            async with self._turn_gate:
+                try:
+                    files.write(client, result.token, self._google_clock())
+                except WriteFailed:
+                    result = Failed("write_failed")
+        if isinstance(result, Failed):
+            event = core_events.google_auth("failed", reason=result.reason, detail=result.detail)
+        else:
+            event = core_events.google_auth("connected", missing_scopes=result.missing)
+        self._publish(event)
+
+    async def _google_flow(self, client: GoogleClient) -> Connected | Failed:
+        loop = asyncio.get_running_loop()
+        ports = self._google_ports()
+        pending = core_events.google_auth("pending")
+
+        def browser(url: str) -> bool:
+            opened = ports.browser(url)
+            if opened:
+                loop.call_soon_threadsafe(self._publish, pending)
+            return opened
+
+        return await _in_daemon_thread(
+            lambda: connect(
+                client,
+                dataclasses.replace(ports, browser=browser),
+                clock=self._google_clock,
+                timeout=self._google_timeout,
+            )
+        )
 
     def _publish_conversations(self) -> None:
         assert self.history is not None
@@ -304,9 +379,10 @@ class CoreRuntime:
         assert self.conversation is not None
         while True:
             text, origin = await self._turns.get()
-            self._turn = asyncio.create_task(self.conversation.handle(text, origin))
-            [outcome] = await asyncio.gather(self._turn, return_exceptions=True)
-            self._turn = None
+            async with self._turn_gate:
+                self._turn = asyncio.create_task(self.conversation.handle(text, origin))
+                [outcome] = await asyncio.gather(self._turn, return_exceptions=True)
+                self._turn = None
             if isinstance(outcome, Exception):
                 self._publish(core_events.error("send_message", _describe(outcome)))
 
@@ -314,6 +390,8 @@ class CoreRuntime:
         self._stop_watching.set()
         if self._turn is not None:
             self._turn.cancel()
+        if self._google_attempt is not None:
+            self._google_attempt.cancel()
         for task in self._background:
             task.cancel()
         with suppress(asyncio.CancelledError):
@@ -340,6 +418,32 @@ def _fan_out(ui_publish: Publisher, voice: VoiceService) -> Publisher:
             ui_publish(core_events.error("voice", _describe(error)))
 
     return publish
+
+
+async def _in_daemon_thread[T](work: Callable[[], T]) -> T:
+    """Like `asyncio.to_thread`, but a daemon thread: an open browser wait (up to 300 s)
+    must not keep the app from exiting."""
+    loop = asyncio.get_running_loop()
+    future: asyncio.Future[T] = loop.create_future()
+
+    def settle(result: T | None, error: BaseException | None) -> None:
+        if future.done():
+            return
+        if error is None:
+            future.set_result(result)  # type: ignore[arg-type]
+        else:
+            future.set_exception(error)
+
+    def run() -> None:
+        try:
+            outcome: tuple[T | None, BaseException | None] = (work(), None)
+        except BaseException as error:
+            outcome = (None, error)
+        with suppress(RuntimeError):
+            loop.call_soon_threadsafe(settle, *outcome)
+
+    threading.Thread(target=run, daemon=True).start()
+    return await future
 
 
 def _describe(error: BaseException) -> str:

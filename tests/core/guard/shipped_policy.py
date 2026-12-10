@@ -27,15 +27,21 @@ rules:
     verdict: allow
   - match: "github.*"
     verdict: confirm
-  - match: ["google-calendar.list-*", "google-calendar.search-events", "google-calendar.get-event", "google-calendar.free-busy"]
+  - match: "google-calendar.manage-accounts"
+    verdict: deny
+  - match: ["google-calendar.list-*", "google-calendar.search-events", "google-calendar.get-event",
+             "google-calendar.free-busy"]
     verdict: allow
-  - match: ["google-calendar.create-event", "google-calendar.update-event", "google-calendar.delete-event"]
+  - match: ["google-calendar.create-event", "google-calendar.update-event",
+             "google-calendar.delete-event"]
     verdict: confirm
   - match: "google-calendar.*"
     verdict: confirm
-  - match: ["gmail.read_email", "gmail.search_emails", "gmail.list_email_labels", "gmail.download_attachment", "gmail.list_filters", "gmail.get_filter"]
+  - match: ["gmail.read_email", "gmail.search_emails", "gmail.list_email_labels",
+             "gmail.download_attachment", "gmail.list_filters", "gmail.get_filter"]
     verdict: allow
-  - match: ["gmail.send_email", "gmail.draft_email", "gmail.delete_email", "gmail.delete_label", "gmail.batch_delete_emails", "gmail.delete_filter"]
+  - match: ["gmail.send_email", "gmail.draft_email", "gmail.delete_email", "gmail.delete_label",
+             "gmail.batch_delete_emails", "gmail.delete_filter"]
     verdict: confirm
   - match: "gmail.*"
     verdict: confirm
@@ -45,9 +51,11 @@ rules:
     verdict: confirm
   - match: "gdrive.*"
     verdict: confirm
-  - match: ["obsidian.obsidian_list_vaults", "obsidian.obsidian_read_note", "obsidian.obsidian_search_vault"]
+  - match: ["obsidian.obsidian_list_vaults", "obsidian.obsidian_read_note",
+             "obsidian.obsidian_search_vault"]
     verdict: allow
-  - match: ["obsidian.obsidian_create_note", "obsidian.obsidian_edit_note", "obsidian.obsidian_delete_note", "obsidian.obsidian_move_note"]
+  - match: ["obsidian.obsidian_create_note", "obsidian.obsidian_edit_note",
+             "obsidian.obsidian_delete_note", "obsidian.obsidian_move_note"]
     verdict: confirm
   - match: "obsidian.*"
     verdict: confirm

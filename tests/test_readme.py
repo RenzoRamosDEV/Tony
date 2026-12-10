@@ -97,3 +97,55 @@ def test_no_anchor_link_points_to_a_missing_heading():
     anchors = {slug(h) for h in re.findall(r"^#+ (.+)$", README, re.M)}
     links = set(re.findall(r"\]\(#([^)]+)\)", README))
     assert links - anchors == set()
+
+
+GOOGLE_SECTION = "Cuenta de Google: `tony google`"
+
+
+@pytest.mark.parametrize(
+    "command", ["tony google connect", "tony google status", "tony google disconnect --revoke"]
+)
+def test_google_section_documents_the_commands(command):
+    assert command in section(GOOGLE_SECTION)
+
+
+def test_google_section_states_exit_codes_and_no_tokens_printed():
+    text = section(GOOGLE_SECTION)
+
+    assert "código 0" in text and "1" in text
+    assert "nunca imprime" in text
+
+
+def test_agents_section_documents_stdio_cwd():
+    text = section("Agentes: `agents/<nombre>/`")
+
+    assert "`cwd`" in text
+    assert "solo stdio" in text
+    assert "al arrancar" in text
+
+
+def test_google_section_explains_the_single_setup_and_migration():
+    text = section(GOOGLE_SECTION)
+
+    for needed in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "«Conectar con Google»", "7 días"):
+        assert needed in text
+    assert "Producción" in text
+    for old in (
+        "~/.gmail-mcp",
+        "~/.config/google-calendar-mcp",
+        "~/.config/tony/gdrive-mcp",
+        "~/.config/tony/google-calendar-credentials.json",
+    ):
+        assert old in text
+    assert "puedes borrarlos" in text
+
+
+def test_readme_no_longer_mentions_the_drive_client_variables():
+    assert "GDRIVE_CLIENT" not in README
+
+
+def test_desktop_section_documents_the_google_control():
+    text = section("App de escritorio")
+
+    assert "«Conectar con Google»" in text
+    assert "7 días" in text

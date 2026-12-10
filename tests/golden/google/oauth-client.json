@@ -1,0 +1,9 @@
+{
+  "installed": {
+    "client_id": "fake-client-id.apps.googleusercontent.com",
+    "client_secret": "fake-client-secret",
+    "redirect_uris": [
+      "http://localhost"
+    ]
+  }
+}

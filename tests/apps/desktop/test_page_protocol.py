@@ -16,6 +16,7 @@ VALID = [
     {"type": "unlock", "pin": None},
     {"type": "listen"},
     {"type": "stop_listening"},
+    {"type": "connect_google"},
 ]
 
 
@@ -167,3 +168,9 @@ def test_turn_result_does_not_clear_the_confirmation():
 )
 def test_streamed_events_are_never_stored(event):
     assert replay(event) == []
+
+
+def test_connect_google_with_extra_fields_is_rejected_by_name():
+    event = rejected(json.dumps({"type": "connect_google", "x": 1}))
+
+    assert "connect_google" in event["message"]

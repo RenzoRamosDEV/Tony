@@ -29,6 +29,7 @@ async def test_lists_stdio_tools_as_server_dot_tool(tmp_path):
         status = manager.status["filesystem"]
 
     assert sorted(ids) == [
+        "filesystem.current_directory",
         "filesystem.delete_file",
         "filesystem.echo_env",
         "filesystem.list_directory",
@@ -75,7 +76,7 @@ async def test_tools_of_every_working_server_are_listed(tmp_path):
         ids = {tool.id for tool in manager.tools}
 
     assert {"a.read_file", "b.read_file"} <= ids
-    assert len(ids) == 12
+    assert len(ids) == 14
 
 
 async def test_only_values_of_secret_names_are_registered(tmp_path):
@@ -138,3 +139,22 @@ async def test_on_windows_a_bare_command_runs_its_cmd_wrapper(tmp_path, monkeypa
         ids = {tool.id for tool in manager.tools}
 
     assert "fs.read_file" in ids
+
+
+async def test_stdio_server_runs_in_its_resolved_cwd(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    servers = {"fs": fake_fs_entry(str(tmp_path), cwd="${WORK}/")}
+
+    async with manager_for(tmp_path, servers, {"WORK": str(work)}) as manager:
+        reply = await manager.call("fs.current_directory", {})
+
+    assert os.path.samefile(reply.text, work)
+    assert manager.spec.mcp_servers["fs"].cwd == "${WORK}/"
+
+
+async def test_stdio_server_without_cwd_inherits_tonys(tmp_path):
+    async with manager_for(tmp_path, {"fs": fake_fs_entry(str(tmp_path))}) as manager:
+        reply = await manager.call("fs.current_directory", {})
+
+    assert os.path.samefile(reply.text, os.getcwd())

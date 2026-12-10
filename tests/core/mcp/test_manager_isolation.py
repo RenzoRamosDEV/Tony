@@ -79,3 +79,17 @@ async def test_nonexistent_command_is_down_while_other_server_stays_up(tmp_path)
         assert manager.status["broken"].up is False
         assert manager.status["broken"].reason
         assert manager.status["fs"].up is True
+
+
+async def test_isolated_server_keeps_its_cwd(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    entry = isolated_entry(tmp_path, cwd=str(work))
+
+    async with manager_for(tmp_path, {"fs": entry}) as manager:
+        reply = await manager.call("fs.current_directory", {})
+        allowed = await env_of(manager, "ALLOWED_VAR")
+        hidden = await env_of(manager, "USER")
+
+    assert os.path.samefile(reply.text, work)
+    assert (allowed, hidden) == ("a", "")

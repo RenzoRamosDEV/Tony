@@ -69,6 +69,10 @@ class DeleteConversation(_Command):
     id: str
 
 
+class ConnectGoogle(_Command):
+    type: Literal["connect_google"] = "connect_google"
+
+
 Command = Annotated[
     SendMessage
     | Confirm
@@ -81,7 +85,8 @@ Command = Annotated[
     | Stop
     | ListConversations
     | ResumeConversation
-    | DeleteConversation,
+    | DeleteConversation
+    | ConnectGoogle,
     Field(discriminator="type"),
 ]
 _COMMAND = TypeAdapter(Command)

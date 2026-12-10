@@ -709,8 +709,11 @@ agents/edith/
 }
 ```
 
-Cada servidor define `command` (stdio, con `args` y `env` opcionales) o `url` (HTTP streamable,
-con `headers` opcionales), nunca ambos. Las tools se identifican como `<servidor>.<tool>`; el
+Cada servidor define `command` (stdio, con `args`, `env` y `cwd` opcionales) o `url` (HTTP
+streamable, con `headers` opcionales), nunca ambos. `cwd` (solo stdio) es el directorio de trabajo
+del proceso; admite marcadores `${NOMBRE}`, que se resuelven al arrancar el servidor como los de
+`args` y `env`, y si el directorio no existe solo ese servidor queda caído. Sin `cwd` el proceso
+hereda el directorio de trabajo de Tony. Las tools se identifican como `<servidor>.<tool>`; el
 nombre de servidor `tony` está reservado para las tools nativas (`tony.<nombre>`). Las claves
 `allow` y `confirm` se rechazan: los permisos pertenecen a `agents/edith/policy.yaml`. Los nombres
 de servidor solo admiten letras y dígitos separados por un único `-` o `_` (sin `.` ni `__`). Las
@@ -984,6 +987,14 @@ Es un chat sencillo de una sola columna:
   «Permitir», «Denegar» y, cuando procede, «Permitir siempre»; el foco empieza en «Denegar».
 - **Capa del PIN**: se abre cuando Edith necesita el PIN (ver más abajo). La ventana no tiene un
   botón para bloquear Edith a mano; el rebloqueo por inactividad sigue funcionando.
+- **«Conectar con Google»**: un pequeño botón con un icono de cuenta en la barra de título que
+  hace el mismo inicio de sesión único que `tony google connect` (ver
+  [Cuenta de Google](#cuenta-de-google-tony-google)). Mientras esperas en el navegador queda
+  desactivado como «Conectando con Google…» y puedes seguir chateando; al terminar, el chat muestra
+  un aviso: «Google conectado», los servicios a los que les faltan permisos o por qué falló (por
+  ejemplo, qué variable falta en `config/.env`). Con Edith bloqueada se rechaza. Úsalo cuando
+  `tony google status` diga que la conexión caducó: en modo «Testing» Google la caduca cada 7 días.
+  La siguiente tarea ya arranca los servidores de Google con las credenciales nuevas.
 
 La ventana no muestra la actividad de las tareas, la auditoría ni el estado de los servidores MCP:
 consulta las tareas y sus llamadas a tools con `tony audit`, y el estado de los MCP con
@@ -1249,6 +1260,54 @@ ejecuta una vez cada ocurrencia, guarda como `skipped` las que llevan más de 12
 deja en `queued` mientras la sesión de Edith está bloqueada (nunca pide el PIN). Una confirmación
 sin respuesta se deniega por el timeout habitual. El resultado se lee con `routines inbox`. El
 evento `task_started` lleva el campo `origin` (por ejemplo `routine`).
+
+### Cuenta de Google: `tony google`
+
+```bash
+uv run tony google connect
+uv run tony google status
+uv run tony google disconnect --revoke
+```
+
+- `tony google connect` abre el navegador en la pantalla de consentimiento de Google, espera la
+  autorización (5 minutos como máximo) y escribe las credenciales que leen los servidores de
+  Calendar, Gmail y Drive. Imprime `Google conectado` y, si desmarcaste algún permiso, una línea
+  por servicio con los permisos que faltan. Sale con código 0 si conecta y 1 si falla, con
+  `tony: google: <motivo>` en stderr (`not_configured`, `denied`, `timeout`, `exchange_failed`,
+  `browser_unavailable`, `write_failed`…).
+- `tony google status` muestra desde cuándo está conectado, `calendar|gmail|drive ok` o los
+  permisos que faltan, y si la renovación es válida, ha caducado o no se pudo verificar (sin red).
+  Sale con código 0 solo si todo está bien; si no, 1 y te dice que ejecutes `tony google connect`.
+- `tony google disconnect` borra los ficheros que escribió Tony; con `--revoke` revoca antes el
+  acceso en Google (si la revocación falla lo dice en stderr y borra igualmente). Sale con código 0,
+  también si no había conexión.
+
+La CLI nunca imprime tokens, el código de autorización ni el verificador PKCE, y cualquier valor de
+`config/.env` aparece como `***`.
+
+Configuración (una sola vez):
+
+1. En tu proyecto de Google Cloud crea un único cliente OAuth de tipo «Aplicación de escritorio»
+   (o reutiliza uno) y habilita las API de Calendar, Gmail, Drive y Sheets.
+2. Pon su id y su secreto en `config/.env` como `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+3. Ejecuta `tony google connect` o pulsa «Conectar con Google» en la app de escritorio, acepta los
+   permisos y comprueba con `tony google status`.
+
+Tony escribe en `~/.config/tony/google/` el cliente compartido (`oauth-client.json`), un token por
+servidor (`calendar/tokens.json`, `gmail/credentials.json`, `gdrive/.gdrive-server-credentials.json`)
+y `connection.json` (fecha, permisos y huella del cliente, sin secretos). Los tres servidores
+siguen haciendo el trabajo; solo cambia quién autoriza. La herramienta `manage-accounts` de
+Calendar está denegada en la política de Edith porque abriría su propio inicio de sesión.
+
+Mientras la app de Google esté en modo «Testing», Google caduca el token de renovación cada 7 días:
+`tony google status` lo detecta y basta con volver a conectar. Publicar la app en Producción quita
+esa caducidad; es opcional y se hace en Google Cloud, fuera de Tony.
+
+Migración desde la autorización por servidor: borra de `config/.env` las dos variables antiguas del
+cliente de Drive, añade las dos variables nuevas y conecta una vez. Los ficheros antiguos
+`~/.gmail-mcp`, `~/.config/google-calendar-mcp`, `~/.config/tony/gdrive-mcp` y
+`~/.config/tony/google-calendar-credentials.json` ya no se usan, puedes borrarlos (Tony no los
+toca).
 
 ### Música
 

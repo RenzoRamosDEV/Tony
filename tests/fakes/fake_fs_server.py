@@ -57,6 +57,11 @@ async def sleep(seconds: float) -> str:
     return "done"
 
 
+@server.tool(description="Return the working directory of this server process.")
+def current_directory() -> str:
+    return os.getcwd()
+
+
 @server.tool(description="Return the value of an environment variable.")
 def echo_env(name: str) -> str:
     return os.environ.get(name, "")

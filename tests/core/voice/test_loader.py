@@ -1,7 +1,12 @@
 import pytest
 
 from tony.core.config.settings import VoiceSettings
-from tony.core.voice.engines.loader import EXTRA_MISSING, REQUIRED_MODULES, build_engines, load_engines
+from tony.core.voice.engines.loader import (
+    EXTRA_MISSING,
+    REQUIRED_MODULES,
+    build_engines,
+    load_engines,
+)
 from tony.core.voice.ports import Unavailable
 
 

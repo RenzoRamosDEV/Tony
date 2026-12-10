@@ -85,9 +85,9 @@ def test_invalid_transport_combination_names_server(tmp_path, entry):
 
 
 def test_unknown_server_key(tmp_path):
-    error = error_of(tmp_path, {"mcpServers": {"fs": {"command": "x", "cwd": "/"}}})
+    error = error_of(tmp_path, {"mcpServers": {"fs": {"command": "x", "workdir": "/"}}})
 
-    assert error.field == "mcpServers.fs.cwd"
+    assert error.field == "mcpServers.fs.workdir"
 
 
 def test_unknown_top_level_key(tmp_path):
@@ -189,3 +189,22 @@ def test_malformed_env_allow_name_rejected(tmp_path, name):
     entry = {**STDIO, "isolation": {"env_allow": [name]}}
 
     error_of(tmp_path, {"mcpServers": {"fs": entry}})
+
+
+def test_stdio_cwd_kept_unresolved(tmp_path):
+    entry = {**STDIO, "cwd": "${HOME}/.config/tony/google/gmail"}
+    write(tmp_path, {"mcpServers": {"fs": entry}})
+
+    assert load(tmp_path).mcp_servers["fs"].cwd == "${HOME}/.config/tony/google/gmail"
+
+
+def test_stdio_without_cwd_has_none(tmp_path):
+    write(tmp_path, {"mcpServers": {"fs": STDIO}})
+
+    assert load(tmp_path).mcp_servers["fs"].cwd is None
+
+
+def test_http_entry_with_cwd_names_server(tmp_path):
+    error = error_of(tmp_path, {"mcpServers": {"r": {**HTTP, "cwd": "/tmp"}}})
+
+    assert error.field == "mcpServers.r"
