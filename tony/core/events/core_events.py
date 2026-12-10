@@ -7,7 +7,7 @@ from tony.core.config.placeholders import SecretMasker
 from tony.core.events.log_events import Outcome, TaskOrigin
 from tony.core.events.messages import Ruling, TaskResult
 from tony.core.logging.task_log import Clock, utc_now
-from tony.core.memory.history import ConversationSummary
+from tony.core.memory.history import ConversationSummary, StoredMessage
 
 Event = dict[str, Any]
 Publisher = Callable[[Event], None]
@@ -243,3 +243,24 @@ def google_account(
     connected: bool, name: str | None, picture: str | None, *, clock: Clock = utc_now
 ) -> Event:
     return _event("google_account", clock, connected=connected, name=name, picture=picture)
+
+
+def conversation_history(
+    conversation_id: str, messages: list[StoredMessage], *, clock: Clock = utc_now
+) -> Event:
+    return _event(
+        "conversation_history",
+        clock,
+        id=conversation_id,
+        messages=[_history_item(message) for message in messages],
+    )
+
+
+def _history_item(message: StoredMessage) -> dict[str, str]:
+    if message.role == "user":
+        return {"role": "user", "text": message.content}
+    return {"role": "assistant", "agent": message.agent, "text": message.content}
+
+
+def assistant_model(name: str, *, clock: Clock = utc_now) -> Event:
+    return _event("assistant_model", clock, name=name)

@@ -1,0 +1,2 @@
+{"type": "assistant_model", "ts": "2026-11-01T09:00:05+00:00", "name": "claude-haiku-5-5"}
+{"type": "conversation_history", "ts": "2026-11-01T09:00:05+00:00", "id": "old", "messages": [{"role": "user", "text": "Hola"}, {"role": "assistant", "agent": "jarvis", "text": "Buenas"}]}

@@ -9,7 +9,14 @@ from tony.core.events import core_events
 from tony.core.events.core_events import Event
 from tony.core.orchestrator.commands import InvalidCommand, Stop, parse_command
 
-_LATEST_ONLY = ("voice_state", "reply_mode", "auth", "google_account", "conversations")
+_LATEST_ONLY = (
+    "voice_state",
+    "reply_mode",
+    "auth",
+    "google_account",
+    "conversations",
+    "assistant_model",
+)
 
 
 @dataclass(frozen=True)

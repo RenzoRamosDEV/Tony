@@ -4,7 +4,13 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from tony.core.config.placeholders import SecretMasker
-from tony.core.memory.history import HISTORY_FILE, HistoryStore, StoredMessage, fit_history
+from tony.core.memory.history import (
+    DISPLAY_LIMIT,
+    HISTORY_FILE,
+    HistoryStore,
+    StoredMessage,
+    fit_history,
+)
 
 NOW = datetime(2026, 11, 1, 10, 0, tzinfo=timezone(timedelta(hours=1)))
 
@@ -325,3 +331,50 @@ def test_has_conversation(store):
 
     assert store.has_conversation("a") is True
     assert store.has_conversation("nope") is False
+
+
+def test_display_limit_is_200():
+    assert DISPLAY_LIMIT == 200
+
+
+def test_display_history_is_oldest_first_with_role_and_agent(store):
+    store.add("a", "user", "jarvis", "uno")
+    store.add("a", "assistant", "jarvis", "dos")
+    store.add("a", "user", "jarvis", "tres")
+
+    assert store.display_history("a") == [
+        StoredMessage("user", "jarvis", "uno"),
+        StoredMessage("assistant", "jarvis", "dos"),
+        StoredMessage("user", "jarvis", "tres"),
+    ]
+
+
+@pytest.mark.parametrize(("stored", "first"), [(199, 1), (200, 1), (201, 2)])
+def test_display_history_keeps_the_newest_200(store, stored, first):
+    for number in range(1, stored + 1):
+        store.add("a", "user", "jarvis", str(number))
+
+    shown = [message.content for message in store.display_history("a")]
+
+    assert shown == [str(number) for number in range(first, stored + 1)]
+
+
+def test_display_history_skips_empty_and_whitespace_messages(store):
+    store.add("a", "user", "jarvis", "Hola")
+    store.add("a", "assistant", "jarvis", "")
+    store.add("a", "assistant", "jarvis", "   ")
+    store.add("a", "assistant", "jarvis", " ok ")
+
+    assert [m.content for m in store.display_history("a")] == ["Hola", " ok "]
+
+
+def test_display_history_returns_masked_content_as_stored(store):
+    store.add("a", "user", "jarvis", "clave s3cr3t")
+
+    assert [m.content for m in store.display_history("a")] == ["clave ***"]
+
+
+def test_display_history_of_unknown_conversation_is_empty(store):
+    store.add("b", "user", "jarvis", "de b")
+
+    assert store.display_history("a") == []

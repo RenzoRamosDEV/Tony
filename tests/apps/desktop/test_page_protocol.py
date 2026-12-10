@@ -148,6 +148,14 @@ def test_only_the_latest_conversations_list_is_replayed():
     assert replay(old, account, new) == [account, new]
 
 
+def test_only_the_latest_assistant_model_is_replayed_after_conversations():
+    old = ev.assistant_model("claude-haiku-5-5")
+    listing = ev.conversations([])
+    new = ev.assistant_model("claude-opus-5-5")
+
+    assert replay(old, listing, new) == [listing, new]
+
+
 def test_mcp_status_is_not_replayed():
     voice = ev.voice_state("ready")
     server = ev.mcp_status("viernes", "filesystem", up=True, reason=None)
@@ -180,8 +188,9 @@ def test_turn_result_does_not_clear_the_confirmation():
         ev.token("jarvis", "Hola"),
         ev.error("x", "y"),
         ev.transcript("x"),
+        ev.conversation_history("old", []),
     ],
-    ids=["token", "error", "transcript"],
+    ids=["token", "error", "transcript", "conversation_history"],
 )
 def test_streamed_events_are_never_stored(event):
     assert replay(event) == []

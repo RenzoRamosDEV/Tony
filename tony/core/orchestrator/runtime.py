@@ -231,6 +231,7 @@ class CoreRuntime:
         self._start_voice(config.voice, slots, ui_publish)
         self._publish(core_events.auth(*self.session.status))
         self._publish(core_events.reply_mode(self.conversation.reply_mode()))
+        self._publish(core_events.assistant_model(config.resolve_model(slots.front.spec.model)))
         self._publish(
             _google_account(
                 GoogleFiles.under_home(Path(variables.values["HOME"])), client_from(variables)
@@ -361,6 +362,11 @@ class CoreRuntime:
         if not self.history.has_conversation(conversation_id):
             raise LookupError(f"unknown conversation {conversation_id}")
         self.conversation.resume(conversation_id)
+        self._publish(
+            core_events.conversation_history(
+                conversation_id, self.history.display_history(conversation_id)
+            )
+        )
 
     def _delete(self, conversation_id: str) -> None:
         assert self.history is not None
