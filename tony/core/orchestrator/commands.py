@@ -73,6 +73,10 @@ class ConnectGoogle(_Command):
     type: Literal["connect_google"] = "connect_google"
 
 
+class NewConversation(_Command):
+    type: Literal["new_conversation"] = "new_conversation"
+
+
 Command = Annotated[
     SendMessage
     | Confirm
@@ -86,7 +90,8 @@ Command = Annotated[
     | ListConversations
     | ResumeConversation
     | DeleteConversation
-    | ConnectGoogle,
+    | ConnectGoogle
+    | NewConversation,
     Field(discriminator="type"),
 ]
 _COMMAND = TypeAdapter(Command)

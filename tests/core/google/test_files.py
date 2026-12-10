@@ -9,6 +9,7 @@ import pytest
 from tests.fakes.google import undeletable
 from tony.core.google.client import GoogleClient
 from tony.core.google.files import Connection, GoogleFiles, Removal, WriteFailed
+from tony.core.google.profile import Profile
 from tony.core.google.scopes import REQUESTED_SCOPES
 
 GOLDEN = Path(__file__).resolve().parents[2] / "golden" / "google"
@@ -28,6 +29,8 @@ LAYOUT = {
     "gdrive/.gdrive-server-credentials.json": "gdrive-credentials.json",
     "connection.json": "connection.json",
 }
+PROFILE = Profile(name="Ana Pérez", picture="data:image/jpeg;base64,AAEC")
+GOLDEN_PROFILE = Profile(name="Ada Prueba", picture="data:image/png;base64,iVBORw0KGgo=")
 STRAYS = [
     "gmail/gcp-oauth.keys.json",
     "gdrive/gcp-oauth.keys.json",
@@ -245,7 +248,7 @@ def test_remove_drops_the_connection_marker_first(files):
 
 
 def test_one_undeletable_file_does_not_stop_the_others(files):
-    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
     stuck = files.token_files["gmail"]
 
     with undeletable(stuck):
@@ -259,3 +262,127 @@ def test_one_undeletable_file_does_not_stop_the_others(files):
 def test_connection_is_immutable():
     with pytest.raises(AttributeError):
         Connection("a", "b", "c").scopes = "x"
+
+
+def test_profile_is_written_with_name_and_picture(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+
+    assert files.profile_file == files.base / "profile.json"
+    assert json.loads(files.profile_file.read_text(encoding="utf-8")) == {
+        "name": "Ana Pérez",
+        "picture": "data:image/jpeg;base64,AAEC",
+    }
+    assert files.read_profile() == PROFILE
+
+
+def test_profile_is_written_after_the_connection_marker(files, monkeypatch):
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+    order = []
+    original = os.replace
+
+    def spy(source, target):
+        order.append(Path(target).name)
+        original(source, target)
+
+    monkeypatch.setattr(os, "replace", spy)
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+
+    assert order.index("connection.json") < order.index("profile.json")
+
+
+def test_profile_file_matches_golden_byte_for_byte(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, GOLDEN_PROFILE)
+
+    assert files.profile_file.read_bytes() == (GOLDEN / "profile.json").read_bytes()
+
+
+@pytest.mark.parametrize("profile", [PROFILE, None], ids=["with_profile", "without_profile"])
+def test_profile_write_failure_still_ends_connected_without_profile(files, profile):
+    files.profile_file.mkdir(parents=True)
+
+    files.write(CLIENT, TOKEN, CONNECTED_AT, profile)
+
+    assert files.read_connection() is not None
+    assert files.read_token("gmail") == TOKEN
+    assert files.read_profile() is None
+
+
+def test_profile_write_failure_drops_the_previous_profile(files, monkeypatch):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+    original = os.replace
+
+    def refuse_profile(source, target):
+        if Path(target).name == "profile.json":
+            raise PermissionError("denied")
+        original(source, target)
+
+    monkeypatch.setattr(os, "replace", refuse_profile)
+    files.write(CLIENT, TOKEN, CONNECTED_AT, Profile(name="Otra", picture=None))
+
+    assert files.read_connection() is not None
+    assert not files.profile_file.exists()
+
+
+def test_reconnecting_without_profile_drops_the_old_one(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+    files.write(CLIENT, TOKEN, CONNECTED_AT)
+
+    assert not files.profile_file.exists()
+    assert files.read_profile() is None
+
+
+def test_profile_without_picture_round_trips(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, Profile(name="Ana", picture=None))
+
+    assert files.read_profile() == Profile(name="Ana", picture=None)
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (None, None),
+        ("nope", None),
+        ("[1]", None),
+        (
+            '{"name": 7, "picture": "data:image/png;base64,AA=="}',
+            Profile(None, "data:image/png;base64,AA=="),
+        ),
+        ('{"name": "Ana", "picture": "https://evil.example/x.png"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:text/html;base64,AA"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/svg+xml;base64,AA=="}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AAE"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA*="}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA.EC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png;base64,AA==\\n"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/png,AAEC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "data:image/pngx;base64,AAEC"}', Profile("Ana", None)),
+        ('{"name": "Ana", "picture": "xdata:image/png;base64,AAEC"}', Profile("Ana", None)),
+        (
+            '{"name": "Ana", "picture": "data:image/webp;base64,AAEC"}',
+            Profile("Ana", "data:image/webp;base64,AAEC"),
+        ),
+        (
+            '{"name": "Ana", "picture": "data:image/gif;base64,AAEC"}',
+            Profile("Ana", "data:image/gif;base64,AAEC"),
+        ),
+        ('{"name": "", "picture": null}', None),
+        ("{}", None),
+    ],
+)
+def test_read_profile_keeps_only_valid_fields(files, content, expected):
+    files.base.mkdir(parents=True)
+    if content is not None:
+        files.profile_file.write_text(content, encoding="utf-8")
+
+    assert files.read_profile() == expected
+
+
+def test_remove_deletes_the_profile_too(files):
+    files.write(CLIENT, TOKEN, CONNECTED_AT, PROFILE)
+
+    removal = files.remove()
+
+    assert files.profile_file in removal.removed
+    assert files.profile_file in files.owned_files
+    assert all_files(files.base) == []

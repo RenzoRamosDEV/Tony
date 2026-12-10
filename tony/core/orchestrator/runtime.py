@@ -23,6 +23,8 @@ from tony.core.google.defaults import default_ports
 from tony.core.google.files import GoogleFiles, WriteFailed
 from tony.core.google.flow import DEFAULT_TIMEOUT, Connected, Failed, connect
 from tony.core.google.ports import GooglePorts
+from tony.core.google.profile import Profile
+from tony.core.google.servers import locally_usable
 from tony.core.guard.broker import ConfirmationBroker
 from tony.core.guard.pin import PinStore
 from tony.core.guard.policy import load_policy_with_version
@@ -42,6 +44,7 @@ from tony.core.orchestrator.commands import (
     InvalidCommand,
     ListConversations,
     Listen,
+    NewConversation,
     ResumeConversation,
     SendMessage,
     SetMode,
@@ -228,6 +231,11 @@ class CoreRuntime:
         self._start_voice(config.voice, slots, ui_publish)
         self._publish(core_events.auth(*self.session.status))
         self._publish(core_events.reply_mode(self.conversation.reply_mode()))
+        self._publish(
+            _google_account(
+                GoogleFiles.under_home(Path(variables.values["HOME"])), client_from(variables)
+            )
+        )
         self._background += [
             asyncio.create_task(self._answer_turns()),
             asyncio.create_task(
@@ -283,6 +291,9 @@ class CoreRuntime:
             self._delete(command.id)
         elif isinstance(command, ConnectGoogle):
             self._connect_google()
+        elif isinstance(command, NewConversation):
+            self.conversation.resume(uuid.uuid4().hex)
+            self._publish_conversations()
 
     def _connect_google(self) -> None:
         self.conversation.note_activity()
@@ -310,14 +321,16 @@ class CoreRuntime:
         if isinstance(result, Connected):
             async with self._turn_gate:
                 try:
-                    files.write(client, result.token, self._google_clock())
+                    files.write(client, result.token, self._google_clock(), result.profile)
                 except WriteFailed:
                     result = Failed("write_failed")
         if isinstance(result, Failed):
-            event = core_events.google_auth("failed", reason=result.reason, detail=result.detail)
-        else:
-            event = core_events.google_auth("connected", missing_scopes=result.missing)
-        self._publish(event)
+            self._publish(
+                core_events.google_auth("failed", reason=result.reason, detail=result.detail)
+            )
+            return
+        self._publish(core_events.google_auth("connected", missing_scopes=result.missing))
+        self._publish(_google_account(files, client))
 
     async def _google_flow(self, client: GoogleClient) -> Connected | Failed:
         loop = asyncio.get_running_loop()
@@ -404,6 +417,13 @@ class CoreRuntime:
             self.journal.close()
         if self.voice is not None:
             self.voice.close()
+
+
+def _google_account(files: GoogleFiles, client: GoogleClient | MissingClient) -> Event:
+    if not locally_usable(files, client):
+        return core_events.google_account(False, None, None)
+    profile = files.read_profile() or Profile(name=None, picture=None)
+    return core_events.google_account(True, profile.name, profile.picture)
 
 
 def _fan_out(ui_publish: Publisher, voice: VoiceService) -> Publisher:

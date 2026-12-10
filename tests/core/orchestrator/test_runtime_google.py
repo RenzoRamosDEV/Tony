@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import threading
 from datetime import UTC, datetime
@@ -10,14 +11,19 @@ from tests.core.orchestrator.tony_home import make_tony_home
 from tests.fakes.fake_chat import FakeChatEngine, Say, Wait
 from tests.fakes.fake_engine import FakeModelEngine, Final
 from tests.fakes.google import (
+    JPEG,
+    PICTURE,
     FakeBrowser,
     FakeListener,
     FakeTokenEndpoint,
     fake_ports,
     fixed_clock,
+    id_token,
 )
+from tony.core.google.client import GoogleClient
 from tony.core.google.files import GoogleFiles
 from tony.core.google.ports import Callback, EndpointUnreachable, TokenEndpointError
+from tony.core.google.profile import Profile
 from tony.core.google.scopes import REQUESTED_SCOPES
 from tony.core.guard.pin import PinStore
 from tony.core.orchestrator.runtime import CoreRuntime
@@ -32,16 +38,28 @@ ACCESS = "fake-rt-access"
 REFRESH = "fake-rt-refresh"
 CODE = "fake-rt-code"
 SHEETS = "https://www.googleapis.com/auth/spreadsheets"
+CLIENT = GoogleClient(id=CLIENT_ID, secret=CLIENT_SECRET)
 ALL_SCOPES = " ".join(REQUESTED_SCOPES)
 
 
-def response(scope=ALL_SCOPES):
+JPEG_URL = "data:image/jpeg;base64," + base64.b64encode(JPEG).decode()
+SAVED_TOKEN = {
+    "access_token": ACCESS,
+    "refresh_token": REFRESH,
+    "expiry_date": 1796727599000,
+    "scope": ALL_SCOPES,
+    "token_type": "Bearer",
+}
+
+
+def response(scope=ALL_SCOPES, **extra):
     return {
         "access_token": ACCESS,
         "refresh_token": REFRESH,
         "expires_in": 3599,
         "scope": scope,
         "token_type": "Bearer",
+        **extra,
     }
 
 
@@ -329,3 +347,120 @@ async def test_unexpected_error_still_ends_the_attempt(tmp_path):
         await harness.final(2)
 
     assert events[-1] == ("failed", "authorization_failed", None, {})
+
+
+def accounts(harness):
+    return [(e["connected"], e["name"], e["picture"]) for e in harness.of("google_account")]
+
+
+async def test_startup_without_connection_publishes_not_connected(tmp_path):
+    async with Harness(tmp_path) as harness:
+        await harness.until(lambda: harness.of("google_account"))
+
+    assert accounts(harness) == [(False, None, None)]
+
+
+async def test_startup_with_a_connection_but_no_profile_is_connected_without_identity(tmp_path):
+    harness = Harness(tmp_path)
+    harness.files.write(CLIENT, SAVED_TOKEN, NOW)
+    async with harness:
+        await harness.until(lambda: harness.of("google_account"))
+
+    assert accounts(harness) == [(True, None, None)]
+
+
+async def test_startup_with_a_saved_profile_publishes_it(tmp_path):
+    harness = Harness(tmp_path)
+    harness.files.write(CLIENT, SAVED_TOKEN, NOW, Profile(name="Ana", picture=JPEG_URL))
+    async with harness:
+        await harness.until(lambda: harness.of("google_account"))
+
+    assert accounts(harness) == [(True, "Ana", JPEG_URL)]
+
+
+async def test_connect_saves_and_publishes_the_profile_after_connected(tmp_path):
+    token = id_token({"name": "Ana", "picture": PICTURE})
+    endpoint = FakeTokenEndpoint([response(id_token=token)])
+    async with Harness(tmp_path, endpoint=endpoint) as harness:
+        await harness.until(lambda: harness.of("google_account"))
+        harness.send(type="connect_google")
+        await harness.final()
+        await harness.until(lambda: len(harness.of("google_account")) == 2)
+
+    assert accounts(harness) == [(False, None, None), (True, "Ana", JPEG_URL)]
+    assert harness.files.read_profile() == Profile(name="Ana", picture=JPEG_URL)
+    kinds = [e["type"] for e in harness.events if e["type"].startswith("google_")]
+    assert kinds[-2:] == ["google_auth", "google_account"]
+
+
+async def test_connect_without_id_token_publishes_connected_without_identity(tmp_path):
+    async with Harness(tmp_path) as harness:
+        harness.send(type="connect_google")
+        await harness.final()
+        await harness.until(lambda: len(harness.of("google_account")) == 2)
+
+    assert accounts(harness)[-1] == (True, None, None)
+
+
+async def test_failed_connect_publishes_no_account_change(tmp_path):
+    async with Harness(tmp_path, listener=FakeListener(None)) as harness:
+        await harness.until(lambda: harness.of("google_account"))
+        harness.send(type="connect_google")
+        await harness.final()
+        harness.send(type="list_conversations")
+        await harness.until(lambda: harness.of("conversations"))
+
+    assert accounts(harness) == [(False, None, None)]
+
+
+def without_drive_expiry(files):
+    path = files.token_files["drive"]
+    path.write_text(json.dumps({**SAVED_TOKEN, "expiry_date": None}), encoding="utf-8")
+
+
+def without_gmail_refresh(files):
+    path = files.token_files["gmail"]
+    path.write_text(json.dumps({**SAVED_TOKEN, "refresh_token": ""}), encoding="utf-8")
+
+
+def foreign_client_file(files):
+    files.client_file.write_text(json.dumps({"installed": {}}), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "break_files", [without_drive_expiry, without_gmail_refresh, foreign_client_file]
+)
+async def test_startup_with_unusable_credentials_is_not_connected(tmp_path, break_files):
+    harness = Harness(tmp_path)
+    harness.files.write(CLIENT, SAVED_TOKEN, NOW, Profile(name="Ana", picture=JPEG_URL))
+    break_files(harness.files)
+    async with harness:
+        await harness.until(lambda: harness.of("google_account"))
+
+    assert accounts(harness) == [(False, None, None)]
+
+
+async def test_startup_with_saved_files_but_no_client_configured_is_not_connected(tmp_path):
+    harness = Harness(tmp_path, client=False)
+    harness.files.write(CLIENT, SAVED_TOKEN, NOW, Profile(name="Ana", picture=None))
+    async with harness:
+        await harness.until(lambda: harness.of("google_account"))
+
+    assert accounts(harness) == [(False, None, None)]
+
+
+async def test_profile_write_failure_still_ends_connected_without_identity(tmp_path):
+    harness = Harness(
+        tmp_path,
+        endpoint=FakeTokenEndpoint(
+            [response(id_token=id_token({"name": "Ana", "picture": PICTURE}))]
+        ),
+    )
+    harness.files.profile_file.mkdir(parents=True)
+    async with harness:
+        harness.send(type="connect_google")
+        events = await harness.final()
+        await harness.until(lambda: len(harness.of("google_account")) == 2)
+
+    assert events[-1] == ("connected", None, None, {})
+    assert accounts(harness)[-1] == (True, None, None)

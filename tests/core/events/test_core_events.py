@@ -206,6 +206,23 @@ CASES = [
         },
     ),
     (
+        ev.google_account(False, None, None),
+        {"type": "google_account", "connected": False, "name": None, "picture": None},
+    ),
+    (
+        ev.google_account(True, None, None),
+        {"type": "google_account", "connected": True, "name": None, "picture": None},
+    ),
+    (
+        ev.google_account(True, "Ana", "data:image/png;base64,AA"),
+        {
+            "type": "google_account",
+            "connected": True,
+            "name": "Ana",
+            "picture": "data:image/png;base64,AA",
+        },
+    ),
+    (
         ev.google_auth("failed", reason="timeout"),
         {
             "type": "google_auth",
@@ -380,3 +397,7 @@ def test_google_auth_pending_then_connected_matches_golden():
     lines = "".join(json.dumps(event) + "\n" for event in events)
 
     assert lines == GOLDEN_GOOGLE.read_text(encoding="utf-8")
+
+
+def test_google_account_uses_the_injected_clock():
+    assert ev.google_account(True, "Ana", None, clock=clock)["ts"] == TS

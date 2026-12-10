@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+
+import { describe, expect, it } from "vitest";
 
 import type { ChatMessage } from "../state/reducer";
 import { ChatPanel } from "./ChatPanel";
@@ -16,83 +16,55 @@ const MESSAGES: ChatMessage[] = [
 
 describe("ChatPanel", () => {
   it("shows an empty-state placeholder with no messages", () => {
-    render(<ChatPanel messages={[]} onSend={vi.fn()} />);
+    render(<ChatPanel messages={[]} />);
 
     expect(screen.getByText(/la conversación aparece aquí/i)).toBeInTheDocument();
   });
 
   it("shows the messages oldest to newest, labelled by speaker", () => {
-    render(<ChatPanel messages={MESSAGES} onSend={vi.fn()} />);
+    render(<ChatPanel messages={MESSAGES} />);
 
     const items = screen.getAllByRole("listitem");
     expect(items.map((item) => item.textContent?.trim())).toEqual(["Tú: hola", "Jarvis: qué tal"]);
   });
 
-  it("colours the speaker label with the agent colour", () => {
-    render(<ChatPanel messages={MESSAGES} onSend={vi.fn()} />);
+  it("uses distinct user and AI bubbles with an AI avatar", () => {
+    render(<ChatPanel messages={MESSAGES} />);
 
-    expect(screen.getByText("Jarvis:")).toHaveStyle({ color: "#2F6FED" });
+    expect(screen.getByText("hola").closest("li")).toHaveClass("chat-line-user");
+    expect(screen.getByText("qué tal").closest("li")).toHaveClass("chat-line-agent");
+    expect(screen.getByText("qué tal").closest("li")?.querySelector(".ai-avatar")).not.toBeNull();
+    expect(screen.getByText("qué tal").closest(".chat-bubble")).not.toBeNull();
   });
 
   it("renders agent Markdown as HTML", () => {
-    render(<ChatPanel messages={[message(1, { text: "**hecho** y `x`" })]} onSend={vi.fn()} />);
+    render(<ChatPanel messages={[message(1, { text: "**hecho** y `x`" })]} />);
 
     expect(screen.getByText("hecho").tagName).toBe("STRONG");
     expect(screen.getByText("x").tagName).toBe("CODE");
   });
 
   it("shows user text as typed, without Markdown", () => {
-    render(<ChatPanel messages={[message(1, { kind: "user", label: "Tú", text: "**literal**" })]} onSend={vi.fn()} />);
+    render(<ChatPanel messages={[message(1, { kind: "user", label: "Tú", text: "**literal**" })]} />);
 
     expect(screen.getByText("**literal**")).toBeInTheDocument();
   });
 
   it("keeps the whole history and scrolls to the newest message", () => {
     const long = Array.from({ length: 30 }, (_, i) => message(i));
-    const { rerender } = render(<ChatPanel messages={long.slice(0, 29)} onSend={vi.fn()} />);
+    const { rerender } = render(<ChatPanel messages={long.slice(0, 29)} />);
     const list = screen.getByRole("list");
     Object.defineProperty(list, "scrollHeight", { configurable: true, value: 1234 });
 
-    rerender(<ChatPanel messages={long} onSend={vi.fn()} />);
+    rerender(<ChatPanel messages={long} />);
 
     expect(screen.getAllByRole("listitem")).toHaveLength(30);
     expect(list.scrollTop).toBe(1234);
   });
 
-  it("sends the trimmed text on Enter and clears the input", async () => {
-    const onSend = vi.fn();
-    render(<ChatPanel messages={[]} onSend={onSend} />);
-
-    const input = screen.getByRole("textbox", { name: "Mensaje" });
-    await userEvent.type(input, "  hola mundo  {Enter}");
-
-    expect(onSend.mock.calls).toEqual([["hola mundo"]]);
-    expect(input).toHaveValue("");
-  });
-
-  it("sends with the button too", async () => {
-    const onSend = vi.fn();
-    render(<ChatPanel messages={[]} onSend={onSend} />);
-
-    await userEvent.type(screen.getByRole("textbox", { name: "Mensaje" }), "hola");
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-
-    expect(onSend.mock.calls).toEqual([["hola"]]);
-  });
-
-  it("ignores empty and whitespace-only text", async () => {
-    const onSend = vi.fn();
-    render(<ChatPanel messages={[]} onSend={onSend} />);
-
-    await userEvent.type(screen.getByRole("textbox", { name: "Mensaje" }), "   {Enter}");
-
-    expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
-  });
-
   it("renders a notice apart from agent bubbles, without a speaker label", () => {
     const notice = message(3, { kind: "notice", agent: "system", label: "", text: "Google conectado" });
-    render(<ChatPanel messages={[...MESSAGES, notice]} onSend={vi.fn()} />);
+    render(<ChatPanel messages={[...MESSAGES, notice]} />);
 
     const item = screen.getByText("Google conectado").closest("li")!;
     expect(item).toHaveClass("chat-line-notice");

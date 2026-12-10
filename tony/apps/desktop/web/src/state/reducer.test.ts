@@ -6,6 +6,32 @@ import { initialState, micView, reduce, type UiAction, type UiState } from "./re
 const TS = "2026-11-01T10:00:00+00:00";
 const NOW = 1_000_000;
 
+describe("Google account profile", () => {
+  it("starts disconnected without invented profile data", () => {
+    expect(initialState().googleAccount).toEqual({ connected: false, name: null, picture: null });
+  });
+
+  it("accepts google_account without a timestamp and leaves streaming and auth notices intact", () => {
+    const state = apply(
+      token("jarvis", "Ho"),
+      { type: "google_account", connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" },
+      google("connected"),
+      token("jarvis", "la"),
+    );
+    expect(state.googleAccount).toEqual({ connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" });
+    expect(state.messages.filter((m) => m.kind === "agent").map((m) => m.text)).toEqual(["Hola"]);
+    expect(notices(state)).toEqual(["Google conectado"]);
+  });
+
+  it("replaces stale profile fields, including null values and disconnects", () => {
+    const state = apply(
+      { type: "google_account", connected: true, name: "Cuenta de prueba", picture: "data:image/png;base64,AA==" },
+      { type: "google_account", connected: false, name: null, picture: null },
+    );
+    expect(state.googleAccount).toEqual({ connected: false, name: null, picture: null });
+  });
+});
+
 function apply(...items: (CoreEvent | UiAction)[]): UiState {
   return items.reduce<UiState>(
     (state, item) => reduce(state, "kind" in item ? item : { kind: "event", event: item, now: NOW }),
@@ -38,7 +64,81 @@ const voice = (state: string, reason: string | null = null): CoreEvent =>
   ({ type: "voice_state", ts: TS, state, reason }) as CoreEvent;
 const error = (source: string, message = "fallo"): CoreEvent => ({ type: "error", ts: TS, source, message });
 
+describe("conversation navigation", () => {
+  const summaries: CoreEvent = {
+    type: "conversations", ts: TS,
+    items: [
+      { id: "old", title: "Old", last_ts: "2026-11-01T10:00:00Z", message_count: 2 },
+      { id: "new", title: "New", last_ts: "2026-11-01T11:00:00Z", message_count: 2 },
+      { id: "middle", title: "Middle", last_ts: "2026-11-01T10:30:00Z", message_count: 2 },
+    ],
+  };
+
+  it("clears the old thread and adds a resume notice without disrupting later streaming", () => {
+    const state = apply(
+      { kind: "sent", text: "Old message" }, turnResult("Old reply"),
+      { kind: "conversation_selected", id: "old" },
+      token("jarvis", "Ho"), google("connected"), token("jarvis", "la"), turnResult("Hola"),
+    );
+    expect(state.activeConversationId).toBe("old");
+    expect(notices(state)).toEqual(["Conversación reanudada", "Google conectado"]);
+    expect(state.messages.filter((message) => message.kind !== "notice")).toEqual([
+      expect.objectContaining({ kind: "agent", text: "Hola", open: false }),
+    ]);
+  });
+
+  it.each([null, "old"])("restores the previous active id %s when resume fails", (previousId) => {
+    const before = { ...initialState(), activeConversationId: previousId };
+    const selected = reduce(before, { kind: "conversation_selected", id: "missing" });
+    const failed = reduce(selected, { kind: "event", event: error("resume_conversation"), now: NOW });
+    expect(failed.activeConversationId).toBe(previousId);
+    expect(failed.messages.at(-1)?.text).toBe("Error (resume_conversation): fallo");
+  });
+
+  it("does not roll back selection for unrelated errors or a later new conversation", () => {
+    expect(apply(
+      { kind: "conversation_selected", id: "old" }, error("listen"),
+    ).activeConversationId).toBe("old");
+    expect(apply(
+      { kind: "conversation_selected", id: "old" },
+      { kind: "conversation_selected", id: null }, error("resume_conversation"),
+    ).activeConversationId).toBeNull();
+  });
+
+  it("waits for the first turn result then selects the highest last_ts only once", () => {
+    let state = apply({ kind: "conversation_selected", id: null }, summaries, taskResult(), summaries);
+    expect(state.activeConversationId).toBeNull();
+    state = reduce(state, { kind: "event", event: turnResult("First reply"), now: NOW });
+    expect(state.activeConversationId).toBeNull();
+    const refreshed = reduce(state, { kind: "event", event: summaries, now: NOW });
+    expect(refreshed.activeConversationId).toBe("new");
+    expect(refreshed.messages).toBe(state.messages);
+    expect(reduce(refreshed, { kind: "event", now: NOW, event: {
+      type: "conversations", ts: TS, items: [{ id: "other", title: "Other", last_ts: "2026-12-01", message_count: 2 }],
+    } }).activeConversationId).toBe("new");
+  });
+
+  it("does not infer selection from initial history or override an explicitly resumed conversation", () => {
+    expect(apply(summaries).activeConversationId).toBeNull();
+    expect(apply(
+      { kind: "conversation_selected", id: null }, turnResult("First reply"),
+      { kind: "conversation_selected", id: "old" }, summaries,
+    ).activeConversationId).toBe("old");
+  });
+});
+
 describe("chat", () => {
+  it("tracks pending text and voice turns and releases navigation on completion or failure", () => {
+    expect(initialState().turnInProgress).toBe(false);
+    expect(apply({ kind: "sent", text: "Hola" }).turnInProgress).toBe(true);
+    expect(apply(turnStarted(false)).turnInProgress).toBe(true);
+    expect(apply({ type: "transcript", ts: TS, text: "Hola" }).turnInProgress).toBe(true);
+    expect(apply(token("jarvis", "Hola")).turnInProgress).toBe(true);
+    expect(apply(turnStarted(true), turnResult("Hola")).turnInProgress).toBe(false);
+    expect(apply(turnStarted(true), error("front")).turnInProgress).toBe(false);
+    expect(apply({ kind: "sent", text: "Hola" }, error("send_message")).turnInProgress).toBe(false);
+  });
+
   it("streams tokens into one bubble per agent with its label and colour", () => {
     const state = apply(token("jarvis", "Hola"), token("jarvis", ", señor"), token("viernes", "Leo"));
 
@@ -218,9 +318,9 @@ describe("speak-only turn", () => {
 });
 
 describe("state shape", () => {
-  it("holds only what the chat page shows", () => {
+  it("holds the chat view and pending conversation navigation", () => {
     expect(Object.keys(initialState()).sort()).toEqual(
-      ["confirmation", "google", "messages", "nextId", "pin", "replyMode", "voice", "writes"],
+      ["activeConversationId", "confirmation", "conversations", "freshConversation", "google", "googleAccount", "messages", "nextId", "pendingResume", "pin", "replyMode", "turnInProgress", "voice", "writes"],
     );
   });
 });

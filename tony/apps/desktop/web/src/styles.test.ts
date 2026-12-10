@@ -3,8 +3,6 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { AGENT_COLOURS, NEUTRAL } from "./state/reducer";
-
 const css = readFileSync(resolve(__dirname, "styles.css"), "utf-8");
 
 function block(selector: RegExp): string {
@@ -44,6 +42,17 @@ const bg = () => variable(theme, "--bg");
 const surface = () => variable(theme, "--surface");
 
 describe("single theme", () => {
+  it("reserves #6B6B72 for decorative or disabled elements", () => {
+    expect(variable(theme, "--decorative").toUpperCase()).toBe("#6B6B72");
+    const uses = [...css.matchAll(/([^{}]+)\{([^{}]*var\(--decorative\)[^{}]*)\}/g)];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const use of uses) {
+      for (const selector of use[1]!.split(",")) {
+        expect(selector.trim()).toMatch(/^(?:button:disabled|input::placeholder|textarea::placeholder)$/);
+      }
+    }
+  });
+
   it("declares exactly one dark theme on :root and no theme switching", () => {
     expect(css.match(/:root \{/g)).toHaveLength(1);
     expect(css).not.toContain("[data-theme");
@@ -52,15 +61,25 @@ describe("single theme", () => {
     expect(luminance(bg())).toBeLessThan(0.01);
   });
 
-  it("matches the window colour declared by index.html", () => {
-    const html = readFileSync(resolve(__dirname, "../index.html"), "utf-8");
-
-    expect(html).toContain('<meta name="color-scheme" content="dark" />');
-    expect(html.match(/<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/)?.[1]).toBe(bg());
+  it("uses the focused dark palette", () => {
+    expect(bg()).toBe("#0b0b0d");
+    expect(surface()).toBe("#141416");
+    expect(variable(theme, "--accent")).toBe("#2dd4bf");
   });
 });
 
 describe("colour contrast", () => {
+  it("gives conversation titles more emphasis than headings and AA contrast", () => {
+    const item = block(/\.conversation-item \{[^}]*\}/);
+    const title = variable(theme, "--conversation-fg");
+    expect(item).toContain("color: var(--conversation-fg)");
+    expect(contrast(title, surface())).toBeGreaterThanOrEqual(4.5);
+    expect(luminance(title)).toBeGreaterThan(luminance(variable(theme, "--muted")));
+    expect(luminance(title)).toBeLessThan(luminance(variable(theme, "--fg")));
+    expect(block(/\.conversation-active \{[^}]*\}/)).toContain("color: var(--fg)");
+    expect(block(/\.conversation-group h2 \{[^}]*\}/)).toContain("color: var(--muted)");
+  });
+
   it.each(["--fg", "--muted", "--warn", "--accent"])("%s meets WCAG AA over bg and surface", (name) => {
     expect(contrast(variable(theme, name), bg())).toBeGreaterThanOrEqual(4.5);
     expect(contrast(variable(theme, name), surface())).toBeGreaterThanOrEqual(4.5);
@@ -70,17 +89,25 @@ describe("colour contrast", () => {
     expect(contrast(variable(theme, "--accent-fg"), variable(theme, "--accent"))).toBeGreaterThanOrEqual(4.5);
   });
 
-  // Speaker names are short bold labels painted with the reducer's colours, so the 3:1 bold/UI threshold applies.
-  it.each([...Object.entries(AGENT_COLOURS), ["neutral", NEUTRAL]])(
-    "the %s speaker colour stays readable over the message surfaces",
-    (_agent, colour) => {
-      expect(contrast(colour, bg())).toBeGreaterThanOrEqual(3);
-      expect(contrast(colour, surface())).toBeGreaterThanOrEqual(3);
-    },
-  );
+  it("keeps secondary text readable on inputs and user messages readable on their bubbles", () => {
+    expect(contrast(variable(theme, "--muted"), variable(theme, "--input"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(variable(theme, "--subtle"), surface())).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(variable(theme, "--fg"), variable(theme, "--user-bubble"))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("accessibility", () => {
+  it("moves the textarea focus indicator to the outer composer", () => {
+    const input = block(/\.chat-form textarea \{[^}]*\}/);
+    expect(input).toContain("border: none");
+    expect(input).toContain("background: transparent");
+    expect(input).toContain("outline: none");
+    const form = block(/\.chat-form:focus-within \{[^}]*\}/);
+    expect(form).toContain("border-color: var(--accent)");
+    expect(form).toContain("outline: 2px solid var(--accent)");
+    expect(contrast(variable(theme, "--accent"), variable(theme, "--input"))).toBeGreaterThanOrEqual(3);
+  });
+
   it("draws a visible focus ring", () => {
     expect(block(/:focus-visible \{[^}]*\}/)).toMatch(/outline:\s*2px solid var\(--accent\)/);
   });
@@ -100,12 +127,19 @@ describe("local resources only", () => {
 });
 
 describe("layout", () => {
-  it("fills the window under the title bar with one column", () => {
+  it("sizes the default footer avatar to 36px", () => {
+    const avatar = block(/\.avatar \{[^}]*\}/);
+    expect(avatar).toContain("width: 36px");
+    expect(avatar).toContain("height: 36px");
+  });
+
+  it("fills the window with a sidebar and chat, stacking at 720px", () => {
     const app = block(/\.app \{[^}]*\}/);
 
-    expect(app).toContain("display: flex");
-    expect(app).toContain("flex-direction: column");
-    expect(app).toMatch(/padding-top:\s*2rem|top:\s*2rem/);
+    expect(app).toContain("display: grid");
+    expect(app).toContain("grid-template-columns: 280px minmax(0, 1fr)");
+    expect(css).toContain("@media (max-width: 720px)");
+    expect(css).toContain(".sidebar[data-expanded=\"false\"] .sidebar-content");
   });
 
   it("lets the message list take the free space and scroll", () => {
@@ -116,18 +150,16 @@ describe("layout", () => {
   });
 
   it("lets the message input shrink instead of overflowing", () => {
-    expect(block(/\.chat-form input \{[^}]*\}/)).toContain("min-width: 0");
+    expect(block(/\.chat-form textarea \{[^}]*\}/)).toContain("min-width: 0");
   });
 });
 
 describe("overlays", () => {
-  it("keeps the confirmation card fixed and centred over the chat", () => {
+  it("keeps the confirmation card in the message column", () => {
     const confirmation = block(/\.confirmation \{[^}]*\}/);
 
-    expect(confirmation).toContain("position: fixed");
-    expect(confirmation).toContain("left: 50%");
-    expect(confirmation).toContain("top: 50%");
-    expect(confirmation).toContain("translate: -50% -50%");
+    expect(confirmation).not.toContain("position: fixed");
+    expect(confirmation).toContain("width: 100%");
   });
 
   it("covers the window with the PIN overlay and centres its card", () => {

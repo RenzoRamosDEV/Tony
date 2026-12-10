@@ -69,7 +69,7 @@ def add_google_app(
         if isinstance(result, Failed):
             context.fail(result.reason, result.detail)
         try:
-            context.files.write(client, result.token, now())
+            context.files.write(client, result.token, now(), result.profile)
         except WriteFailed:
             context.fail("write_failed")
         context.say("Google conectado")

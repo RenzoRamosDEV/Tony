@@ -1,5 +1,6 @@
 import type { Command } from "../bridge/types";
 import { micView, type UiState } from "../state/reducer";
+import { Icon } from "./Icon";
 
 interface Props {
   voice: UiState["voice"];
@@ -12,13 +13,14 @@ export function MicButton({ voice, onCommand }: Props) {
   return (
     <button
       type="button"
-      className="mic-toggle"
+      className="mic-toggle icon-button"
+      aria-label={view.label}
       data-voice-state={voice.state}
       disabled={!view.enabled}
       title={view.tooltip}
       onClick={toggle}
     >
-      {view.label}
+      <Icon name="mic" />
     </button>
   );
 }

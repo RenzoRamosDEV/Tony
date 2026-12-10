@@ -11,8 +11,12 @@ SHEETS = P + "spreadsheets"
 ALL = [CALENDAR, GMAIL_MODIFY, GMAIL_SETTINGS, DRIVE, SHEETS]
 
 
-def test_requested_scopes_are_exactly_the_five_in_fixed_order():
-    assert REQUESTED_SCOPES == tuple(ALL)
+def test_requested_scopes_are_the_five_service_scopes_then_openid_and_profile():
+    assert REQUESTED_SCOPES == (*ALL, "openid", "profile")
+
+
+def test_identity_scopes_are_not_required_by_any_service():
+    assert missing_by_service(" ".join(ALL)) == {}
 
 
 def test_all_granted_misses_nothing():
