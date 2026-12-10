@@ -84,3 +84,48 @@ While a listening session captures audio or synthesised speech is playing, the c
 #### Scenario: Level fields
 - **WHEN** the latest microphone window has an RMS of 0.05
 - **THEN** the event is `{"type": "voice_level", "ts": "<ts>", "source": "input", "level": 0.25}`
+
+### Requirement: Conversation management commands
+The core SHALL accept `ListConversations`, `ResumeConversation{id}` and `DeleteConversation{id}` UI commands, validated like other commands. `ListConversations` SHALL publish `conversations{items}` with the list entries (`id`, `title`, `message_count`, `last_ts`). `DeleteConversation` SHALL publish the refreshed `conversations` event. An unknown id on resume or delete SHALL publish an `error` event naming the command and change nothing.
+
+#### Scenario: List
+- **WHEN** `ListConversations` is sent and two conversations are stored
+- **THEN** one `conversations` event is published with two items, newest first
+
+#### Scenario: Resume
+- **WHEN** `ResumeConversation` with a stored id is sent
+- **THEN** later messages are stored under that id and no `token`, `result` or confirmation event is published by the resume itself
+
+#### Scenario: Unknown id
+- **WHEN** `ResumeConversation` with an unknown id is sent
+- **THEN** an `error` event is published and the current conversation id is unchanged
+
+#### Scenario: Extra fields rejected
+- **WHEN** `ResumeConversation` is sent without `id`
+- **THEN** parsing fails with an error naming the type and field
+
+### Requirement: Conversations event
+The event `conversations` SHALL carry `items`, a list of `{id, title, message_count, last_ts}`, with the standard envelope. Existing event types and fields MUST NOT change.
+
+#### Scenario: Event shape
+- **WHEN** the event is built for one conversation
+- **THEN** it equals `{"type": "conversations", "ts": "<ts>", "items": [{"id": "<id>", "title": "<title>", "message_count": 2, "last_ts": "<ts>"}]}`
+
+### Requirement: Google auth event
+For a Google sign-in started from a user interface the core SHALL publish `google_auth` {state, reason, detail, missing_scopes}: `state` is `pending` when the browser was opened, then exactly one of `connected` or `failed`. `reason` and `detail` are `null` unless `failed`; `missing_scopes` maps a service to its missing scopes and is `{}` unless `connected` with a partial grant.
+
+#### Scenario: Pending then connected
+- **WHEN** a `connect_google` command succeeds with every scope granted
+- **THEN** the events `{"type": "google_auth", "ts": "<ts>", "state": "pending", "reason": null, "detail": null, "missing_scopes": {}}` and then `{"type": "google_auth", "ts": "<ts>", "state": "connected", "reason": null, "detail": null, "missing_scopes": {}}` are published
+
+#### Scenario: Connected with missing scopes
+- **WHEN** the grant lacks `spreadsheets`
+- **THEN** the final event has `state: "connected"` and `missing_scopes: {"drive": ["https://www.googleapis.com/auth/spreadsheets"]}`
+
+#### Scenario: Not configured
+- **WHEN** `connect_google` arrives and `GOOGLE_CLIENT_ID` is undefined
+- **THEN** exactly one event `google_auth` with `state: "failed"`, `reason: "not_configured"` and `detail: "GOOGLE_CLIENT_ID"` is published and no `pending` event precedes it
+
+#### Scenario: No secret in the event
+- **WHEN** any `google_auth` event is published
+- **THEN** it contains no token, authorization code, PKCE verifier or client secret

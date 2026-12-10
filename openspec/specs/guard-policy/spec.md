@@ -137,7 +137,7 @@ Evaluating one call against the shipped policy SHALL take less than 5 ms on aver
 - **THEN** the mean evaluation time is below 5 ms
 
 ### Requirement: Shipped example policy
-The bundled `agents/edith/policy.yaml` SHALL be exactly the following policy (comments allowed), including allow rules for the native tools `tony.read_skill` and `tony.run_subagent`:
+The bundled `agents/edith/policy.yaml` SHALL be exactly the following policy (comments allowed, plus any `user-always/` rules the user added), including allow rules for the native tools `tony.read_skill`, `tony.run_subagent` and `tony.ask_user`, and a deny rule for `google-calendar.manage-accounts`, whose `add` action would start the Calendar server's own OAuth login listening on every interface, outside Tony's single sign-in:
 
 #### Scenario: Shipped policy content
 - **WHEN** the bundled policy is loaded
@@ -167,6 +167,8 @@ rules:
     verdict: allow
   - match: "github.*"
     verdict: confirm
+  - match: "google-calendar.manage-accounts"
+    verdict: deny
   - match: ["google-calendar.list-*", "google-calendar.search-events", "google-calendar.get-event", "google-calendar.free-busy"]
     verdict: allow
   - match: ["google-calendar.create-event", "google-calendar.update-event", "google-calendar.delete-event"]
@@ -197,9 +199,15 @@ rules:
     verdict: allow
   - match: ["tony.read_skill", "tony.run_subagent"]
     verdict: allow
+  - match: "tony.ask_user"
+    verdict: allow
 limits: {tool_timeout_s: 20, task_timeout_s: 300, confirm_timeout_s: 60, max_denied_retries: 3, token_alert: 50000, max_steps_per_agent: 30}
 auth: {pin_required: true, lock_after_min: 30}
 ```
+
+#### Scenario: Calendar account management denied
+- **WHEN** an agent calls `google-calendar.manage-accounts` with any arguments, for example `{"action": "add", "account_id": "work"}`
+- **THEN** the bundled policy answers `deny` and «Permitir siempre» is not offered for it
 
 ### Requirement: Offline policy evals
 `evals/politica.yaml` SHALL hold at least 20 cases `{tool, args, expected}` evaluated against the shipped policy by a default offline test; all MUST pass. A case MAY add `extra_rules` (rule list evaluated before the shipped rules) only to exercise a condition the shipped policy lacks. Cases SHALL cover every verdict, every `when` condition (boundary paths, `~`, regex hit/miss, numeric equal/above), list patterns, ordering and the default.
