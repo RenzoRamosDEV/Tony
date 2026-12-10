@@ -7,6 +7,7 @@ from typing import Protocol
 from PySide6.QtCore import QObject, QUrl, Signal, Slot
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
+from tony.apps.console import use_utf8_streams
 from tony.apps.desktop.bridge import CoreThread, QtEventBridge, Runtime
 from tony.apps.desktop.hotkey_spec import Hotkeys, HotkeysFactory, register_hotkey
 from tony.apps.desktop.instance_channel import socket_name
@@ -168,6 +169,7 @@ def launch(
     view_factory: ViewFactory = web_view,
 ) -> int:
     """Raise the running instance, or open the app and serve the single-instance channel."""
+    use_utf8_streams()
     # Qt WebEngine must be loaded before the QApplication is created.
     from PySide6 import QtWebEngineWidgets  # noqa: F401
 
